@@ -15,6 +15,11 @@ test('production shell opens with local puzzle and search without a network', as
   await context.setOffline(true)
   try {
     await p.reload()
+    await p.locator('link[rel="icon"]').evaluate(async (link) => {
+      const icon = new Image()
+      icon.src = link.href
+      await icon.decode()
+    })
     await expect(p.locator('[role=gridcell]').first()).toContainText('C')
     await p.locator('nav').getByText('Words').click()
     await p.getByText('Search words').click()

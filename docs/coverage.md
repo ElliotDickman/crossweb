@@ -20,7 +20,7 @@ A4 | Guided, automatic, refill, analysis | 4 | solver | tiny, impossible | manua
 Q5 | Quality, themes, rebuses, inventory | 5 | analysis | sunday, rebus | manual Gate 5 | B basic theme placement, I 21×21, opposite corners, three alternatives and rebus, full benchmark open
 K6 | Clues, bank, styles, proof | 6 | clues | split, styles | manual Gate 6 | B links, color, proof, I bulk editing, expanded styling open
 P7 | Layout, profiles and packages | 7 | PDF | sunday | manual Gate 7 and profile table | B preview and download, X sample extraction only, publisher checks open
-M8 | Offline, accessibility, performance, parity | 8 | integration | all | manual release matrix and manual audit | B three engines and offline, manual release gates open
+M8 | Offline, accessibility, performance, parity | 8 | integration | all | offline shell and favicon, manual release matrix and manual audit | B three engines and offline, manual release gates open
 
 See docs/release.md for the manual matrix and timing probe. See docs/formats.md for external checks.
 
