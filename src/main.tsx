@@ -1,0 +1,1420 @@
+import { createRoot } from 'react-dom/client'
+import {
+  useState,
+  useRef,
+  useLayoutEffect,
+  useEffect,
+  useMemo,
+  type KeyboardEvent,
+  type FormEvent,
+} from 'react'
+import { t } from './text'
+import {
+  create,
+  edit,
+  scan,
+  protectedAt,
+  partners,
+  blocks,
+  Conflict,
+  copyText,
+  empty,
+  region,
+  paste,
+  rectangle,
+  reshape,
+  symmetries,
+  type Direction,
+  type Edit,
+  type Project,
+  type Entry,
+  type Symmetry,
+} from './model'
+import { decode, download, limit } from './native'
+import { savedRows, save, type Saved } from './storage'
+import { useWorkspace } from './workspace'
+import './style.css'
+
+type Command = Exclude<keyof typeof t, 'position'>
+type View = 'editor' | 'blank' | 'solution'
+const keyOptions = { ' ': t.space, '.': t.period, Tab: t.tab, Enter: t.enter, '/': '/', ';': ';' }
+const standard = { block: '.', switch: ' ', next: 'Tab' }
+const compiler = { block: ' ', switch: 'Tab', next: '.' }
+function readKeys() {
+  try {
+    const keys = JSON.parse(localStorage.getItem('bindings') || 'null')
+    if (
+      keys &&
+      Object.keys(standard).every((k) => Object.hasOwn(keyOptions, keys[k])) &&
+      new Set([keys.block, keys.switch, keys.next]).size === 3
+    )
+      return keys as typeof standard
+  } catch {
+    /* Storage may be disabled. */
+  }
+  return standard
+}
+const shortcuts: Partial<Record<Command, string>> = {
+  undo: t.undoHint,
+  redo: t.redoHint,
+  block: '.',
+  next: t.tab,
+  previous: t.backTab,
+  switch: t.space,
+  exit: t.esc,
+  clear: t.del,
+  tools: t.menuKey,
+  copy: t.copyKey,
+  cut: t.cutKey,
+  paste: t.pasteKey,
+}
+const name = (p: Project) => p.title || t.untitled
+const coord = (i: number, w: number) => t.position(Math.floor(i / w) + 1, (i % w) + 1)
+const formText = (data: FormData, k: string) => String(data.get(k) ?? '')
+const sizes = ['15', '21', 'custom']
+function App() {
+  const [keys, setKeys] = useState(readKeys)
+  const [draftKeys, configure] = useState(keys)
+  const binding = (key: string) => keyOptions[key as keyof typeof keyOptions]
+  const hints = {
+    ...shortcuts,
+    focusPane: t.focusKey,
+    erase: t.backspace,
+    block: binding(keys.block),
+    switch: binding(keys.switch),
+    next: binding(keys.next),
+    previous: '⇧' + binding(keys.next),
+  }
+  const ws = useWorkspace(),
+    p = ws.project,
+    w = p.width,
+    h = p.height
+  const grid = useMemo(() => scan(p), [p]),
+    fixed = useMemo(() => protectedAt(p), [p])
+  const [cursor, setCursor] = useState(0),
+    i = Math.min(cursor, p.cells.length - 1),
+    cell = p.cells[i]
+  const [direction, setDirection] = useState<Direction>('across')
+  const cross = grid.crossing[i],
+    dir =
+      cross[direction] || (!cross.across && !cross.down) ? direction : cross.across ? 'across' : 'down'
+  const slot = cross[dir]?.slot,
+    e: Entry | undefined = slot === undefined ? undefined : p.entries[slot]
+  const [selection, select] = useState<number[]>([]),
+    selected = selection.length ? selection : [i]
+  const [view, setView] = useState<View>('editor'),
+    editing = view === 'editor'
+  const [pane, setPane] = useState(true),
+    [second, setSecond] = useState(false),
+    [tab, setTab] = useState<'words' | 'clues'>('words')
+  const [zoom, setZoom] = useState(1),
+    [side, setSide] = useState(290),
+    [size, setSize] = useState(32)
+  const [tool, setTool] = useState(false),
+    [stroke, setStroke] = useState<{ indices: number[]; block: boolean }>()
+  const preview = new Set(stroke?.indices.flatMap((j) => partners(p, j)))
+  const [menu, setMenu] = useState<Command>(),
+    [dialog, setDialog] = useState<Command>()
+  const [rows, setRows] = useState<Saved[]>([]),
+    [preset, setPreset] = useState('15')
+  const [message, setMessage] = useState<Command>(),
+    [conflict, setConflict] = useState<number>()
+  const [pending, setPending] = useState<Project>()
+  const [clip, setClip] = useState<{ source: Project; indices: number[] }>()
+  const board = useRef<HTMLDivElement>(null),
+    modal = useRef<HTMLDialogElement>(null),
+    picker = useRef<HTMLInputElement>(null)
+  const focusGrid = useRef(true),
+    anchor = useRef(0)
+  const loading = ws.status === 'loading'
+  const entryName = (a: Entry) =>
+    [p.cells[a.at[0]].label || grid.numbers.get(a.at[0]), t[a.dir]].join(' ')
+  const pattern = (a: Entry) => a.answer.map((v) => (v.length > 1 ? '[' + v + ']' : v || '·')).join('')
+  const count = p.cells.filter((c) => c.block).length
+  function focus() {
+    focusGrid.current = true
+    requestAnimationFrame(() => {
+      if (!modal.current?.open && focusGrid.current)
+        board.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true })
+    })
+  }
+  function close() {
+    setMenu(undefined)
+    setDialog(undefined)
+    setPending(undefined)
+    focus()
+  }
+  function go(j: number, d: Direction = dir, extend = false) {
+    if (j < 0 || j >= p.cells.length) return
+    setCursor(j)
+    setDirection(d)
+    if (!extend) anchor.current = j
+    select(extend ? rectangle(p, anchor.current, j) : [])
+    setMessage(undefined)
+    setConflict(undefined)
+    focus()
+  }
+  function reset() {
+    setCursor(0)
+    anchor.current = 0
+    select([])
+    setDirection('across')
+    setView('editor')
+    setZoom(1)
+    setTool(false)
+    close()
+  }
+  useLayoutEffect(() => {
+    if (!board.current) return
+    const box = board.current
+    const observer = new ResizeObserver(() => {
+      setSize(
+        Math.max(
+          18,
+          Math.floor(Math.min((box.clientWidth - 32) / w, (box.clientHeight - 32) / h) * zoom),
+        ),
+      )
+    })
+    observer.observe(box)
+    return () => observer.disconnect()
+  }, [w, h, zoom, loading])
+  useLayoutEffect(() => {
+    if (loading) return
+    const target = board.current?.querySelector<HTMLElement>('[tabindex="0"]')
+    if (focusGrid.current && !dialog && !menu) target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [i, dir, loading, size, dialog, menu, p])
+  useLayoutEffect(() => {
+    if (dialog) {
+      modal.current?.showModal()
+      modal.current?.querySelector<HTMLElement>('input,textarea,select,button:enabled')?.focus()
+    } else if (modal.current?.open) {
+      modal.current.close()
+      if (focusGrid.current)
+        board.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true })
+    }
+  }, [dialog])
+  useEffect(() => {
+    function outside(ev: Event) {
+      if (!(ev.target as Element).closest('nav')) setMenu(undefined)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [])
+  function commit(next: Project) {
+    if (new Blob([JSON.stringify(next)]).size > limit) {
+      close()
+      setMessage('large')
+      return
+    }
+    ws.commit(next)
+    if (next.width !== w || next.height !== h) reset()
+    else close()
+  }
+  function change(fn: Edit, confirm = false) {
+    setMessage(undefined)
+    setConflict(undefined)
+    try {
+      const next = edit(p, fn)
+      if (JSON.stringify(next) === JSON.stringify(p)) {
+        close()
+        return true
+      }
+      if (confirm) {
+        setPending(next)
+        setDialog('apply')
+      } else commit(next)
+      return true
+    } catch (error) {
+      close()
+      if (error instanceof Conflict) {
+        setConflict(error.index)
+        setMessage('conflict')
+      } else setMessage('outside')
+      return false
+    }
+  }
+  function paint(indices: number[], state: boolean) {
+    change(
+      (d) => blocks(d, indices, state),
+      state &&
+        indices.some((j) =>
+          partners(p, j).some(
+            (k) => p.cells[k].token || p.entries.some((a) => a.clue && a.at.includes(k)),
+          ),
+        ),
+    )
+  }
+  useEffect(() => {
+    if (!stroke) return
+    const done = () => {
+      setStroke(undefined)
+      paint(stroke.indices, stroke.block)
+    }
+    const cancel = () => setStroke(undefined)
+    window.addEventListener('pointerup', done)
+    window.addEventListener('pointercancel', cancel)
+    return () => {
+      window.removeEventListener('pointerup', done)
+      window.removeEventListener('pointercancel', cancel)
+    }
+  })
+  function advance(step: number) {
+    if (!e) return
+    for (let k = e.at.indexOf(i) + step; k >= 0 && k < e.at.length; k += step)
+      if (!fixed.has(e.at[k])) {
+        go(e.at[k])
+        break
+      }
+  }
+  function type(v: string, step: number) {
+    if (cell.block) return
+    if (fixed.has(i)) {
+      setMessage('conflict')
+      setConflict(i)
+      return
+    }
+    if (
+      change((d) => {
+        d.cells[i].token = v
+        d.cells[i].display = ''
+      }) &&
+      step
+    )
+      advance(step)
+  }
+  const cellMenu: Command[] = [
+    'editClue',
+    cell.locked ? 'unlock' : 'lock',
+    e?.locked ? 'unlockEntry' : 'lockEntry',
+    'rebus',
+    'style',
+    'clear',
+    'reset',
+  ]
+  const menus: Partial<Record<Command, Command[]>> = {
+    file: [
+      'new',
+      'open',
+      'recent',
+      'recovery',
+      'details',
+      'saveCopy',
+      'download',
+      'patternSave',
+      'patterns',
+      'export',
+    ],
+    edit: [
+      'undo',
+      'redo',
+      'cut',
+      'copy',
+      'copyText',
+      'paste',
+      'pasteText',
+      'go',
+      'cell',
+      'rect',
+      'entry',
+      'area',
+      'all',
+      'move',
+      'rotate',
+      'flipX',
+      'flipY',
+      'clear',
+      'reset',
+      'erase',
+    ],
+    grid: [
+      'tool',
+      'block',
+      'tools',
+      ...cellMenu.slice(1, 5),
+      p.pattern ? 'unlockPattern' : 'lockPattern',
+      'symmetry',
+      'resize',
+      'insertRow',
+      'removeRow',
+      'insertCol',
+      'removeCol',
+      'checks',
+    ],
+    words: ['words', 'next', 'previous', 'switch', 'entries'],
+    clues: ['clues', 'editClue', 'lost'],
+    view: [
+      'editor',
+      'blank',
+      'solution',
+      'pane',
+      'focusPane',
+      'second',
+      'zoomIn',
+      'zoomOut',
+      'fit',
+      'keys',
+      'exit',
+    ],
+    export: ['download'],
+  }
+  const readOnly: Command[] = [
+    'new',
+    'open',
+    'recent',
+    'recovery',
+    'saveCopy',
+    'download',
+    'patterns',
+    'export',
+    'checks',
+    'entries',
+    'words',
+    'clues',
+    'next',
+    'previous',
+    'switch',
+    ...menus.view!,
+  ]
+  function disabled(k: Command) {
+    return (
+      (!editing && !readOnly.includes(k)) ||
+      ((k === 'editClue' || k === 'lockEntry' || k === 'entry') && !e) ||
+      (k === 'rebus' && cell.block) ||
+      (k === 'undo' && !ws.canUndo) ||
+      (k === 'redo' && !ws.canRedo) ||
+      (k === 'paste' && !clip)
+    )
+  }
+  function command(k: Command) {
+    if (disabled(k)) return
+    close()
+    setMessage(undefined)
+    setConflict(undefined)
+    switch (k) {
+      case 'undo':
+      case 'redo':
+        ws.travel(k === 'undo')
+        select([])
+        anchor.current = 0
+        break
+      case 'keys':
+        configure(keys)
+        setDialog(k)
+        break
+      case 'exit':
+        focusGrid.current = false
+        document.querySelector<HTMLButtonElement>('nav>div>button')?.focus()
+        break
+      case 'open':
+        picker.current?.click()
+        break
+      case 'download':
+      case 'export':
+        download(p)
+        break
+      case 'patterns':
+      case 'recent':
+      case 'recovery':
+        savedRows()
+          .then((data) => {
+            setRows(data)
+            setDialog(k)
+          })
+          .catch(() => setMessage('failed'))
+        break
+      case 'editor':
+      case 'blank':
+      case 'solution':
+        setView(k)
+        setTool(false)
+        break
+      case 'focusPane':
+        focusGrid.current = false
+        setPane(true)
+        requestAnimationFrame(() =>
+          document.querySelector<HTMLInputElement>('aside>.lists>.list:not([hidden])>input')?.focus(),
+        )
+        break
+      case 'pane':
+        setPane(!pane)
+        break
+      case 'second':
+        setSecond(!second)
+        setPane(true)
+        break
+      case 'zoomIn':
+        setZoom(Math.min(5, zoom * 1.2))
+        break
+      case 'zoomOut':
+        setZoom(Math.max(0.5, zoom / 1.2))
+        break
+      case 'fit':
+        setZoom(1)
+        break
+      case 'words':
+      case 'clues':
+        setTab(k)
+        setPane(true)
+        break
+      case 'cell':
+        go(i)
+        break
+      case 'entry':
+        select(e!.at)
+        break
+      case 'area':
+        select(grid.areas.find((a) => a.includes(i)) ?? [i])
+        break
+      case 'all':
+        select(p.cells.map((_, j) => j))
+        break
+      case 'next':
+      case 'previous': {
+        const n = p.entries.length
+        const a = p.entries[((slot ?? (k === 'next' ? -1 : 0)) + (k === 'next' ? 1 : -1) + n) % n]
+        if (a) go(a.at[0], a.dir)
+        break
+      }
+      case 'switch':
+        go(i, dir === 'across' ? 'down' : 'across')
+        break
+      case 'tool':
+        setTool(!tool)
+        break
+      case 'block':
+        paint(selected, !cell.block)
+        break
+      case 'lock':
+      case 'unlock':
+        change((d) => {
+          for (const j of selected) d.cells[j].locked = k === 'lock'
+        })
+        break
+      case 'lockEntry':
+      case 'unlockEntry':
+        change((d) => {
+          d.entries[slot!].locked = k === 'lockEntry'
+        })
+        break
+      case 'lockPattern':
+      case 'unlockPattern':
+        change((d) => {
+          d.pattern = k === 'lockPattern'
+        })
+        break
+      case 'erase':
+        type('', -1)
+        break
+      case 'copyText':
+        setDialog(k)
+        break
+      case 'copy':
+      case 'cut':
+        setClip({ source: p, indices: selected })
+        if (k === 'cut')
+          change((d) => {
+            for (const j of selected) d.cells[j] = { ...empty(), locked: d.cells[j].locked }
+          }, true)
+        break
+      case 'clear':
+        change((d) => {
+          for (const j of selected) d.cells[j].token = d.cells[j].display = ''
+        }, selected.length > 1)
+        break
+      case 'reset':
+        change((d) => {
+          for (const j of selected) Object.assign(d.cells[j], { circle: false, shade: '', label: '' })
+        }, true)
+        break
+      case 'paste':
+        change((d) => region(d, clip!.indices, 'copy', i, clip!.source), true)
+        break
+      case 'flipX':
+      case 'flipY':
+      case 'rotate': {
+        const start = Math.min(...selected.map((j) => j % w)) + Math.floor(Math.min(...selected) / w) * w
+        change((d) => region(d, selected, k, start), true)
+        break
+      }
+      case 'insertRow':
+      case 'removeRow': {
+        const dy = k === 'insertRow' ? 1 : -1
+        change((d) => reshape(d, w, h + dy, 0, dy, Math.floor(i / w)), true)
+        break
+      }
+      case 'insertCol':
+      case 'removeCol': {
+        const dx = k === 'insertCol' ? 1 : -1
+        change((d) => reshape(d, w + dx, h, dx, 0, undefined, i % w), true)
+        break
+      }
+      default:
+        setPreset('15')
+        setDialog(k)
+    }
+  }
+  function keyDown(ev: KeyboardEvent) {
+    if (ev.altKey || ev.nativeEvent.isComposing) return
+    const key = ev.key,
+      mod = ev.ctrlKey || ev.metaKey
+    if (mod) {
+      if (key.toLowerCase() === 'z' && editing) command(ev.shiftKey ? 'redo' : 'undo')
+      else return
+    } else if (key === 'F6') command('focusPane')
+    else if (key === 'Escape') {
+      if (stroke) setStroke(undefined)
+      else command('exit')
+    } else if (
+      key === keys.next ||
+      (ev.shiftKey &&
+        ({ Period: '.', Slash: '/', Semicolon: ';' } as Record<string, string>)[ev.code] === keys.next)
+    )
+      command(ev.shiftKey ? 'previous' : 'next')
+    else if (key === keys.switch) command('switch')
+    else if (key === keys.block) command('block')
+    else if (key === 'ContextMenu' || (key === 'F10' && ev.shiftKey)) command('tools')
+    else if (key.startsWith('Arrow')) {
+      const offset =
+        key === 'ArrowLeft'
+          ? i % w
+            ? -1
+            : 0
+          : key === 'ArrowRight'
+            ? (i + 1) % w
+              ? 1
+              : 0
+            : key === 'ArrowUp'
+              ? -w
+              : w
+      go(
+        i + offset,
+        keys.block === ' ' && keys.switch === 'Tab' && !ev.shiftKey
+          ? key === 'ArrowDown'
+            ? 'down'
+            : key === 'ArrowRight'
+              ? 'across'
+              : dir
+          : dir,
+        ev.shiftKey,
+      )
+    } else if (!editing) return
+    else if (key === 'Delete') command('clear')
+    else if (key === 'Backspace') type('', -1)
+    else if (/^\p{L}$/u.test(key)) type(key, 1)
+    else return
+    ev.preventDefault()
+  }
+
+  function openProject(next: Project, row?: Saved) {
+    if (new Blob([JSON.stringify(next)]).size > limit) {
+      close()
+      setMessage('large')
+      return
+    }
+    if (ws.dirty && dialog !== 'saveCopy' && !window.confirm(t.warning)) return
+    ws.open(next, row)
+    reset()
+    setMessage(undefined)
+    setConflict(undefined)
+  }
+  async function importProject(file: File) {
+    try {
+      if (file.size > limit) throw RangeError()
+      const raw = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
+      openProject(decode(raw))
+    } catch {
+      setMessage('invalid')
+      focus()
+    }
+  }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data = new FormData(event.currentTarget)
+    const value = (k: string) => formText(data, k)
+    const width = Number(value('width')),
+      height = Number(value('height'))
+    const dest = (Number(value('row')) - 1) * w + Number(value('col')) - 1
+    const title = value('title')
+    switch (dialog) {
+      case 'keys':
+        if (new Set(Object.values(draftKeys)).size !== 3) return
+        setKeys(draftKeys)
+        try {
+          localStorage.setItem('bindings', JSON.stringify(draftKeys))
+        } catch {
+          setMessage('unsaved')
+        }
+        close()
+        break
+      case 'apply':
+        commit(pending!)
+        break
+      case 'new':
+        openProject(preset === 'custom' ? create(width, height, title) : create(+preset, +preset, title))
+        break
+      case 'saveCopy':
+        openProject({ ...p, title })
+        break
+      case 'patternSave': {
+        const pattern = edit(create(w, h, title), (d) => {
+          d.symmetry = p.symmetry
+          d.cells.forEach((c, j) => (c.block = p.cells[j].block))
+        })
+        if (new Blob([JSON.stringify(pattern)]).size > limit) {
+          close()
+          setMessage('large')
+          break
+        }
+        save(crypto.randomUUID(), 0, pattern, true).then(
+          () => setMessage('stored'),
+          () => setMessage('failed'),
+        )
+        close()
+        break
+      }
+      case 'details':
+        change((d) => {
+          Object.assign(d, {
+            title,
+            author: value('author'),
+            notes: value('notes'),
+            copyright: value('copyright'),
+          })
+        })
+        break
+      case 'editClue':
+        change((d) => {
+          const a = d.entries[slot!]
+          if (a.clue !== value('clue')) {
+            a.clue = value('clue')
+            a.marks = []
+          }
+          a.review = false
+        }, !!e?.marks.length)
+        break
+      case 'rebus':
+        change((d) => {
+          d.cells[i].token = value('token')
+          d.cells[i].display = value('display')
+        })
+        break
+      case 'style':
+        change((d) => {
+          for (const j of selected)
+            Object.assign(d.cells[j], {
+              circle: data.has('circle'),
+              shade: data.has('shade') ? value('color') : '',
+              label: value('label'),
+            })
+        }, selected.length > 1)
+        break
+      case 'symmetry':
+        change((d) => {
+          d.symmetry = value('symmetry') as Symmetry
+        })
+        break
+      case 'go':
+        go(dest)
+        close()
+        break
+      case 'rect':
+        select(rectangle(p, i, dest))
+        anchor.current = i
+        close()
+        break
+      case 'move':
+        change((d) => region(d, selected, 'move', dest), true)
+        break
+      case 'resize': {
+        const a = value('anchor')
+        if (width !== height && ['diagonal', 'quarter'].includes(p.symmetry)) {
+          close()
+          setMessage('sizeError')
+          break
+        }
+        const dx = width - w,
+          dy = height - h
+        change(
+          (d) =>
+            reshape(
+              d,
+              width,
+              height,
+              a === 'center' ? Math.floor(dx / 2) : a.endsWith('Right') ? dx : 0,
+              a === 'center' ? Math.floor(dy / 2) : a.startsWith('bottom') ? dy : 0,
+            ),
+          true,
+        )
+        break
+      }
+      case 'pasteText':
+        change((d) => paste(d, i, dir, value('text')), true)
+        break
+      default:
+        close()
+    }
+  }
+  function commandButton(k: Command, shortcut = true) {
+    const pressed =
+      k === 'tool'
+        ? tool
+        : k === view || k === tab || (k === 'pane' && pane) || (k === 'second' && second)
+          ? true
+          : undefined
+    return (
+      <button
+        type="button"
+        key={k}
+        disabled={disabled(k)}
+        aria-pressed={pressed}
+        onClick={() => command(k)}
+      >
+        {t[k]}
+        {shortcut && hints[k] && <kbd>{hints[k]}</kbd>}
+      </button>
+    )
+  }
+  function numberField(k: 'width' | 'height' | 'row' | 'col', initial: number, max = 51) {
+    return (
+      <label>
+        {t[k]}
+        <input name={k} type="number" required min={1} max={max} defaultValue={initial} />
+      </label>
+    )
+  }
+  function field(k: 'title' | 'author' | 'copyright' | 'token' | 'display' | 'label', v = '') {
+    return (
+      <label>
+        {t[k]}
+        <input name={k} defaultValue={v} />
+      </label>
+    )
+  }
+  function listButton(j: number, d: Direction = dir, description?: string) {
+    return (
+      <button
+        type="button"
+        key={j}
+        onClick={() => {
+          close()
+          go(j, d)
+        }}
+      >
+        {description || coord(j, w)}
+      </button>
+    )
+  }
+  function contents(k: Command) {
+    switch (k) {
+      case 'copyText':
+        return (
+          <textarea
+            aria-label={t.copyText}
+            readOnly
+            onFocus={(ev) => ev.target.select()}
+            value={copyText(p, selected)}
+          />
+        )
+      case 'keys':
+        return (
+          <>
+            <div>
+              <button type="button" onClick={() => configure(standard)}>
+                {t.standard}
+              </button>
+              <button type="button" onClick={() => configure(compiler)}>
+                {t.compiler}
+              </button>
+            </div>
+            {(['block', 'switch', 'next'] as const).map((action) => (
+              <label key={action}>
+                {t[action]}
+                <select
+                  value={draftKeys[action]}
+                  onChange={(ev) => configure({ ...draftKeys, [action]: ev.target.value })}
+                >
+                  {Object.entries(keyOptions).map(([key, label]) => (
+                    <option key={key} value={key}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ))}
+            {new Set(Object.values(draftKeys)).size !== 3 && <span role="alert">{t.duplicate}</span>}
+          </>
+        )
+      case 'new':
+      case 'resize':
+        return (
+          <>
+            {k === 'new' ? (
+              <>
+                {field('title')}
+                <label>
+                  {t.size}
+                  <select value={preset} onChange={(ev) => setPreset(ev.target.value)}>
+                    {sizes.map((s) => (
+                      <option key={s} value={s}>
+                        {s === 'custom' ? t.custom : s + ' × ' + s}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </>
+            ) : (
+              <label>
+                {t.anchor}
+                <select name="anchor">
+                  {(['topLeft', 'topRight', 'center', 'bottomLeft', 'bottomRight'] as const).map((a) => (
+                    <option key={a} value={a}>
+                      {t[a]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+            {(k === 'resize' || preset === 'custom') && (
+              <>
+                {numberField('width', w)}
+                {numberField('height', h)}
+              </>
+            )}
+          </>
+        )
+      case 'details':
+        return (
+          <>
+            {field('title', p.title)}
+            {field('author', p.author)}
+            {field('copyright', p.copyright)}
+            <label>
+              {t.notes}
+              <textarea name="notes" defaultValue={p.notes} />
+            </label>
+          </>
+        )
+      case 'patternSave':
+      case 'saveCopy':
+        return field('title', p.title)
+      case 'recent':
+      case 'patterns':
+      case 'recovery': {
+        const options =
+          k === 'recovery'
+            ? rows
+                .find((r) => r.id === ws.id)
+                ?.history.map((project, index) => (
+                  <button
+                    type="button"
+                    key={index}
+                    onClick={() => {
+                      close()
+                      commit(project)
+                    }}
+                  >
+                    {index + 1} · {name(project)} ·{' '}
+                    {project.cells
+                      .map((c) => c.token)
+                      .join('')
+                      .slice(0, 30)}
+                  </button>
+                ))
+            : rows
+                .filter((row) => row.pattern === (k === 'patterns'))
+                .map((row) => (
+                  <button
+                    type="button"
+                    key={row.id}
+                    onClick={() => openProject(row.project, row.pattern ? undefined : row)}
+                  >
+                    {name(row.project)} · {row.project.width} × {row.project.height} ·{' '}
+                    {new Date(row.time).toLocaleString()}
+                  </button>
+                ))
+        return options?.length ? options : t.noItems
+      }
+      case 'symmetry':
+        return (
+          <label>
+            {t.symmetry}
+            <select name="symmetry" defaultValue={p.symmetry}>
+              {symmetries.map((s) => (
+                <option key={s} value={s} disabled={w !== h && (s === 'quarter' || s === 'diagonal')}>
+                  {t[s]}
+                </option>
+              ))}
+            </select>
+          </label>
+        )
+      case 'go':
+      case 'rect':
+      case 'move':
+        return (
+          <>
+            {numberField('row', Math.floor(i / w) + 1, h)}
+            {numberField('col', (i % w) + 1, w)}
+          </>
+        )
+      case 'editClue':
+        return (
+          <label>
+            {entryName(e!)}
+            <textarea name="clue" defaultValue={e!.clue} />
+          </label>
+        )
+      case 'pasteText':
+        return (
+          <label>
+            {t.token}
+            <textarea name="text" required />
+          </label>
+        )
+      case 'tools':
+        return cellMenu.map((k) => commandButton(k))
+      case 'style':
+        return (
+          <>
+            <label>
+              {t.circle}
+              <input type="checkbox" name="circle" defaultChecked={cell.circle} />
+            </label>
+            <label>
+              {t.shade}
+              <input type="checkbox" name="shade" defaultChecked={!!cell.shade} />
+              <input
+                type="color"
+                aria-label={t.shade}
+                name="color"
+                defaultValue={cell.shade || '#dddddd'}
+              />
+            </label>
+            {field('label', cell.label)}
+          </>
+        )
+      case 'rebus':
+        return (
+          <>
+            {field('token', cell.token)}
+            {field('display', cell.display)}
+          </>
+        )
+      case 'lost':
+        return p.lost.length
+          ? p.lost.map((a, index) => (
+              <section key={a.id}>
+                {a.answer.join('')} · {a.clue}
+                <button
+                  type="button"
+                  disabled={!e}
+                  onClick={() =>
+                    change((d) => {
+                      const old = d.lost[index],
+                        target = d.entries[slot!]
+                      if (target.clue || target.refs.length)
+                        d.lost.push({ ...target, id: d.next++, locked: false })
+                      Object.assign(target, {
+                        clue: old.clue,
+                        marks: old.marks,
+                        refs: old.refs,
+                        review: true,
+                      })
+                    }, true)
+                  }
+                >
+                  {t.recover}
+                </button>
+              </section>
+            ))
+          : t.noItems
+      case 'apply':
+        return (
+          pending && (
+            <>
+              <p>
+                {t.changed} ·{' '}
+                {pending.cells.filter((c, j) => JSON.stringify(c) !== JSON.stringify(p.cells[j])).length}
+              </p>
+              <p>
+                {t.removed} · {Math.max(0, p.cells.length - pending.cells.length)}
+              </p>
+              <p>
+                {t.lost} · {Math.max(0, pending.lost.length - p.lost.length)}
+              </p>
+            </>
+          )
+        )
+      case 'blocks':
+      case 'openCells':
+        return p.cells.map((c, j) => (c.block === (k === 'blocks') ? listButton(j) : null))
+      case 'entries':
+        return p.entries.map((a) => (
+          <div key={a.id}>{listButton(a.at[0], a.dir, entryName(a) + ' · ' + pattern(a))}</div>
+        ))
+      case 'checks':
+        return (
+          <>
+            <strong>
+              {t.isolated} · {grid.areas.filter((a) => a.length === 1).length}
+            </strong>
+            {grid.areas.filter((a) => a.length === 1).map((a) => listButton(a[0]))}
+            <strong>
+              {t.areas} · {grid.areas.length}
+            </strong>
+            {grid.areas.map((a) => listButton(a[0]))}
+            <strong>
+              {t.short} · {grid.short.size}
+            </strong>
+            {Array.from(grid.short, (j) => listButton(j))}
+            {p.entries
+              .filter((a) => a.review)
+              .map((a) => (
+                <div key={a.id}>{listButton(a.at[0], a.dir, entryName(a) + ' · ' + t.review)}</div>
+              ))}
+          </>
+        )
+    }
+  }
+  const dismiss =
+    dialog &&
+    [
+      'recent',
+      'patterns',
+      'recovery',
+      'tools',
+      'lost',
+      'checks',
+      'entries',
+      'blocks',
+      'openCells',
+    ].includes(dialog)
+  const [filters, setFilters] = useState({ words: '', clues: '' })
+  function entries(k: 'words' | 'clues') {
+    return (
+      <section className="list" hidden={tab !== k && !second} key={k}>
+        <input
+          aria-label={t.filter + ' ' + t[k]}
+          placeholder={t.filter}
+          value={filters[k]}
+          onChange={(ev) => setFilters({ ...filters, [k]: ev.target.value })}
+        />
+        <div>
+          {p.entries.map((a) => {
+            const v = k === 'clues' ? a.clue : pattern(a)
+            if (!v.toLowerCase().includes(filters[k].toLowerCase())) return null
+            return (
+              <button key={a.id} aria-current={a === e} onClick={() => go(a.at[0], a.dir)}>
+                <small>{entryName(a)}</small>
+                <span>{view === 'blank' && k === 'words' ? '' : v}</span>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+    )
+  }
+  if (loading) return <main>{t.loading}</main>
+  return (
+    <main
+      onKeyDown={(ev) => {
+        if (ev.key === 'Escape' && !dialog && menu) {
+          ev.preventDefault()
+          close()
+        }
+      }}
+    >
+      <nav>
+        {Object.entries(menus).map(([key, commands]) => {
+          const k = key as Command
+          return (
+            <div key={k}>
+              <button
+                aria-expanded={menu === k}
+                onClick={() => {
+                  focusGrid.current = false
+                  setMenu(menu === k ? undefined : k)
+                }}
+                onKeyDown={(ev) => {
+                  if (ev.key === 'ArrowDown') {
+                    setMenu(k)
+                    const item = ev.currentTarget
+                    requestAnimationFrame(() =>
+                      item.nextElementSibling?.querySelector('button')?.focus(),
+                    )
+                  }
+                }}
+              >
+                {t[k]}
+              </button>
+              {menu === k && (
+                <section
+                  className="menu"
+                  onKeyDown={(ev) => {
+                    if (['ArrowUp', 'ArrowDown'].includes(ev.key)) {
+                      ev.preventDefault()
+                      const buttons = Array.from(
+                        ev.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled'),
+                      )
+                      buttons[
+                        (buttons.indexOf(ev.target as HTMLButtonElement) +
+                          (ev.key === 'ArrowUp' ? -1 : 1) +
+                          buttons.length) %
+                          buttons.length
+                      ]?.focus()
+                    }
+                  }}
+                >
+                  {commands.map((c) => commandButton(c))}
+                </section>
+              )}
+            </div>
+          )
+        })}
+        <strong>{name(p)}</strong>
+        <span role="status">{t[ws.status]}</span>
+      </nav>
+      <header>
+        {commandButton('undo', false)}
+        {commandButton('redo', false)}
+        <b />
+        {commandButton('tool', false)}
+        {commandButton(cell.locked ? 'unlock' : 'lock', false)}
+        {commandButton('editClue', false)}
+        <b />
+        {commandButton('fit', false)}
+        {commandButton('pane', false)}
+        <span>
+          {p.pattern && t.lockedPattern} {t[p.symmetry]}
+        </span>
+      </header>
+      <div className="work">
+        <div
+          className="board"
+          ref={board}
+          onPointerDown={() => {
+            focusGrid.current = true
+          }}
+        >
+          <div
+            role="grid"
+            aria-label={t.grid}
+            aria-rowcount={h}
+            aria-colcount={w}
+            style={{ width: w * size, fontSize: size, ['--print' as string]: 90 / w + 'vw' }}
+            onKeyDown={keyDown}
+            onCopy={(ev) => {
+              ev.preventDefault()
+              ev.clipboardData.setData('text/plain', copyText(p, selected))
+              command('copy')
+            }}
+            onCut={(ev) => {
+              if (!editing) return
+              ev.preventDefault()
+              ev.clipboardData.setData('text/plain', copyText(p, selected))
+              command('cut')
+            }}
+            onPaste={(ev) => {
+              if (!editing) return
+              ev.preventDefault()
+              const text = ev.clipboardData.getData('text/plain')
+              if (clip && text.replaceAll('\r', '') === copyText(clip.source, clip.indices))
+                command('paste')
+              else if (text.length > limit) setMessage('large')
+              else if (text) change((d) => paste(d, i, dir, text), true)
+              else if (clip) command('paste')
+            }}
+          >
+            {Array.from({ length: h }, (_, y) => (
+              <div role="row" key={y}>
+                {p.cells.slice(y * w, (y + 1) * w).map((c, x) => {
+                  const j = y * w + x,
+                    active = i === j,
+                    locked = fixed.has(j),
+                    number = c.label || grid.numbers.get(j),
+                    v = c.display || c.token
+                  const label = [
+                    coord(j, w),
+                    active && e ? entryName(e) : number,
+                    active && !e ? t[dir] : '',
+                    c.block ? t.block : view === 'blank' ? t.empty : c.token || t.empty,
+                    editing && (locked ? t.locked : t.unlocked),
+                  ]
+                    .filter(Boolean)
+                    .join(', ')
+                  return (
+                    <button
+                      key={j}
+                      role="gridcell"
+                      tabIndex={active ? 0 : -1}
+                      aria-label={label}
+                      aria-selected={editing && selected.includes(j)}
+                      className={[
+                        c.block ? 'black' : '',
+                        c.circle ? 'circle' : '',
+                        editing && e?.at.includes(j) ? 'run' : '',
+                        editing && active ? 'active' : '',
+                        editing && locked ? 'locked' : '',
+                        editing && preview.has(j) ? 'preview' : '',
+                        editing && active ? dir : '',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={{
+                        ['--paper' as string]: c.block ? 'black' : c.shade || 'white',
+                        backgroundColor: c.block ? undefined : c.shade || undefined,
+                        color:
+                          !c.block &&
+                          c.shade &&
+                          parseInt(c.shade.slice(1, 3), 16) * 0.299 +
+                            parseInt(c.shade.slice(3, 5), 16) * 0.587 +
+                            parseInt(c.shade.slice(5), 16) * 0.114 <
+                            135
+                            ? 'white'
+                            : undefined,
+                      }}
+                      onContextMenu={(ev) => {
+                        ev.preventDefault()
+                        go(j)
+                        setDialog('tools')
+                      }}
+                      onPointerDown={(ev) => {
+                        if (ev.button !== 0) return
+                        ev.preventDefault()
+                        if (tool && editing) {
+                          setStroke({ indices: [j], block: !c.block })
+                          go(j)
+                        } else
+                          go(
+                            j,
+                            active && !ev.shiftKey ? (dir === 'across' ? 'down' : 'across') : dir,
+                            ev.shiftKey,
+                          )
+                      }}
+                      onPointerEnter={(ev) => {
+                        if (stroke && !stroke.indices.includes(j))
+                          setStroke({ ...stroke, indices: [...stroke.indices, j] })
+                        else if (!tool && ev.buttons === 1 && editing) go(j, dir, true)
+                      }}
+                      onClick={(ev) => {
+                        if (!ev.detail) go(j, active && dir === 'across' ? 'down' : 'across')
+                      }}
+                    >
+                      {!c.block && (
+                        <>
+                          <small>{number}</small>
+                          {view !== 'blank' && (
+                            <span
+                              style={{ fontSize: Math.min(0.59, 1.22 / Math.max(1, v.length)) + 'em' }}
+                            >
+                              {v}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+        {pane && (
+          <>
+            <input
+              className="divider"
+              aria-label={t.pane}
+              type="range"
+              min={210}
+              max={600}
+              value={side}
+              onChange={(ev) => setSide(Number(ev.target.value))}
+              onPointerDown={(ev) => ev.currentTarget.setPointerCapture(ev.pointerId)}
+              onPointerMove={(ev) => {
+                if (ev.buttons) setSide(Math.min(600, Math.max(210, window.innerWidth - ev.clientX)))
+              }}
+            />
+            <aside
+              style={{ width: side }}
+              onKeyDown={(ev) => {
+                if (ev.key === 'Escape' || ev.key === 'F6') {
+                  ev.preventDefault()
+                  focus()
+                }
+              }}
+            >
+              <section className="current">
+                <strong>{e ? entryName(e) : cell.block ? t.block : t.cell}</strong>{' '}
+                {e && (
+                  <small>
+                    {t.length} · {e.at.length}
+                  </small>
+                )}
+                <div>{e && view !== 'blank' && pattern(e)}</div>
+                <button disabled={!e || !editing} onClick={() => command('editClue')}>
+                  {e?.clue || t.editClue}
+                </button>
+                {e?.review && <small>{t.review}</small>}
+              </section>
+              <header>
+                {commandButton('words')}
+                {commandButton('clues')}
+              </header>
+              <div className="lists">
+                {entries('words')}
+                {entries('clues')}
+              </div>
+            </aside>
+          </>
+        )}
+      </div>
+      <footer>
+        {(['entries', 'blocks', 'openCells', 'checks'] as const).map((k, index) => (
+          <button key={k} onClick={() => command(k)}>
+            {t[k]} ·{' '}
+            {
+              [
+                p.entries.length,
+                count,
+                p.cells.length - count,
+                grid.short.size +
+                  Math.max(0, grid.areas.length - 1) +
+                  p.entries.filter((a) => a.review).length,
+              ][index]
+            }
+          </button>
+        ))}
+        <span aria-live="polite">{message ? t[message] : coord(i, w) + ' · ' + t[dir]}</span>
+        {conflict !== undefined && <button onClick={() => go(conflict)}>{t.go}</button>}
+        {ws.dirty && ws.status !== 'saving' && commandButton('download')}
+      </footer>
+      <input
+        hidden
+        ref={picker}
+        type="file"
+        aria-label={t.open}
+        onChange={(ev) => {
+          const f = ev.target.files?.[0]
+          ev.target.value = ''
+          if (f) void importProject(f)
+        }}
+      />
+      <dialog ref={modal} aria-labelledby="heading" onCancel={close}>
+        {dialog && (
+          <form key={dialog} onSubmit={submit}>
+            <h2 id="heading">{t[dialog]}</h2>
+            {contents(dialog)}
+            <footer>
+              <button type="button" onClick={close}>
+                {dismiss ? t.close : t.cancel}
+              </button>
+              {!dismiss && <button className="primary">{dialog === 'apply' ? t.apply : t.ok}</button>}
+            </footer>
+          </form>
+        )}
+      </dialog>
+    </main>
+  )
+}
+document.title = t.app
+createRoot(document.getElementById('root')!).render(<App />)

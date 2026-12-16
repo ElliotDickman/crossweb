@@ -1,0 +1,28 @@
+# Issue 9 review
+
+Draft 0, 2026-12-16. No approval. The linked Issue 9 PDF could not be retrieved by the web tool. Require a human dictionary, sense, grammar and rendered-string check. Record reviewer, date, issue and exact catalog hash here. Any change voids approval.
+
+Technical nouns use the singular as shown. Crossweb is a product name. Grid means the array of cells. Across and Down name horizontal and vertical entries. Words and Clues name collections of answers and prompts. File is a stored document. View is the display mode. Edit and Export are verbs for changing and writing data. Untitled is an adjective for an unnamed draft. Check visible strings, singular and plural counts, value substitutions, dialogs, errors and announcements. The AST check detects literal JSX text, accessible attributes and likely prose. It cannot certify compliance.
+
+## Stage 1 draft
+
+2026-12-16 · Issue 9 · src/text.ts SHA-256 068B0DED62A34F013EB025765C2F14F922C8EC418AC5B279A05CAD4D37318E74. Automated checks only. Reviewer pending. No string is approved. The catalog lists the draft forms. Recompute the hash after edits.
+
+Term and forms | Part of speech and meaning | Category to check
+---|---|---
+cell, cells | noun, one position in the grid | crossword
+entry, entries | noun, a run in one direction | crossword
+block, blocks | noun, a closed square | crossword
+rebus | noun, multiple letters in one cell | crossword
+clue, clues | noun, prompts for answers | crossword
+pattern, patterns | noun, arrangement of blocks | crossword
+lock, unlock, locked, unlocked | verbs for protection and adjectives for its state | editing
+side pane, second pane | noun, a region next to the grid | interface
+anchor | noun, position retained during a size change | geometry
+half turn, quarter turn, diagonal | nouns, block symmetry options | geometry
+Compiler | proper name, partial keyboard preset | product
+Tab, Shift, Space, Period, F6, Enter, Escape, Backspace, Delete | key names | keyboard
+copy, paste, undo, redo, cut | verbs for edit commands | interface
+project, projects | noun, a saved or open construction document | file management
+
+Check the ordinary vocabulary, inflections and sense of every other catalog term against the dictionary before release. Test numeric labels with 0, 1 and many cells, row and column limits, each direction and lock state, long author values and all recovery errors. Confirm actual speech with VoiceOver. No publisher wording yet.

@@ -1,0 +1,36 @@
+// Original construction drafts. A dot is open. A hash is a block.
+export const grids = {
+  tiny: ['CAT', 'ARE', 'TEN'],
+  themed: [
+    '....SUNRISE....',
+    '...#.......#...',
+    '.......#.......',
+    '...#.......#...',
+    '.....#...#.....',
+    '...............',
+    '...#.......#...',
+    '...MOONLIGHT...',
+    '...#.......#...',
+    '...............',
+    '.....#...#.....',
+    '...#.......#...',
+    '.......#.......',
+    '...#.......#...',
+    '....STARSET....',
+  ],
+  themeless: Array.from({ length: 15 }, (_, r) => (r % 4 === 3 ? '....#.....#....' : '...............')),
+  sunday: Array.from({ length: 21 }, (_, r) => (r % 5 === 0 ? '....#.....#.....#....' : '.'.repeat(21))),
+  rectangle: ['.....', '..#..', '.....'],
+  locked: ['.C...', 'CAT..', '.T...', '.....', '.....'],
+  rebus: ['HEART'.replace('EA', '@'), '....', '....', '....'],
+  split: ['.......', '.......', 'EXAMPLE', '.......', '.......'],
+  styles: ['INK', '...', '...'],
+  impossible: ['ZZ.##', 'Z..##', '.....', '##...', '##...'],
+}
+export const extras = {
+  locked: { locks: ['2D', '6A'] },
+  rebus: { tokens: { 1: 'EA' } },
+  split: { clues: { '9A': 'For instance' } },
+  styles: { circle: [0], shade: [1], labels: { 2: 'X' } },
+  impossible: { list: ['CAT', 'ARE', 'TEN'] },
+}

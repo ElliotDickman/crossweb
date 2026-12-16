@@ -1,0 +1,8 @@
+{
+  "tiny": {
+    "rows": ["CAT", "ARE", "TEN"],
+    "order": ["1A", "1D", "2D", "3D", "4A", "5A"],
+    "answers": ["CAT", "CAT", "ARE", "TEN", "ARE", "TEN"],
+    "metadata": { "title": "Square", "author": "Example" }
+  }
+}

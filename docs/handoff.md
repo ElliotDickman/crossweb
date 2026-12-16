@@ -1,0 +1,29 @@
+# Stage 1 handoff
+
+Read AGENTS.md and CROSSWORD-PLAN.md first. See README for commands and controls. The Stage 0 transition record is below. G1 through P1 now run. No Stage 2 adapter work has started.
+
+## Reproduce the tested gate
+
+On 2026-12-16 in Windows with Node 22.12.0, npm ci, typecheck, catalog lint, 10 unit tests, production build and 36 Playwright checks passed. Run `npm run test:e2e -- --workers=3` and `npm test`. No Mac or external compatibility inference.
+
+1. In a blank 15 × 15 grid, select row 2 column 1, type CATALOGUESEARCH and lock the entry. Click row 1 column 2, press Space and type BRBERSHOPMUSIC. The locked A is skipped. Lock Down.
+2. Select row 4 column 1 and switch to Across. Enter a clue with punctuation. Download the project. At row 15 column 14 press Period. The mirrored block conflicts with row 1 column 2. Go to that cell and compare a second download with the first. All fields must match.
+3. Add a block at row 1 column 1. The row 4 clue changes number and retains its ID. Add a block in row 4 column 7, confirm the split and inspect Previous clues. Undo, wait for the local save, reload and compare to the pre-split download. Open it in a fresh profile and compare again.
+4. tests/gate.spec.mjs also aborts an IndexedDB write with a simulated quota error and races a stale second tab against newer saves. Both retain downloadable edits. It tests a synthetic schema upgrade with a backup.
+
+## Next unpassed checks
+
+- E1 on Mac Safari and Chrome. Repeat the sequence with VoiceOver, native shortcuts, zoom, trackpad, clipboard and file downloads. Verify the Stage 1 interaction table and printed blank and solution grids. Use fixtures/grids.mjs styles and rebus setups. Limit changes to main, CSS, text and browser tests unless a failing invariant requires model work.
+- G1, L1 and D1 manual sweep. Use rectangle, locked and split. Try all anchors, each symmetry, changing both boundaries at a lock, each transformation of an irregular selection and undo. Inspect counts and contrast on dark and light author shading. Repeat P1 with real quota pressure. No known failing automated test remains.
+- T0 needs a qualified reviewer and the actual Issue 9 dictionary. R0 needs permitted independent PUZ and Compiler XML files and reference screenshots. Save rights and semantic expectations separately in private/. When assigned Stage 2, start F2 with a bounded temporary reader and fixture tests. Test shared starts and malformed input before connecting Open. Preserve the current editor and history on failure. Run the full Gate 1 suite after integration.
+
+## Data boundaries and limitations
+
+- src/model.ts owns immutable snapshots, span mapping and lock checks. Send edits through edit. Coordinates are zero-based internally. Runs of two are entries with warnings. Singletons are flagged. A locked span must stay at its coordinates. Region moves use explicit mapping. Copy transfers cells and style, excluding lock sources and clue records. Retrieving an archived clue copies text, references and marks to the active record for review. It leaves the old record available.
+- src/native.ts accepts strict version 1 JSON, 1–51 rows and columns, up to 8 MiB. These are implementation bounds. There is no earlier released portable schema. The database backup migration covers a prototype row. src/storage.ts queues saves with revision checks and eight checkpoints. src/workspace.ts holds up to 100 undo snapshots in memory. Reopening a project starts a new undo history. Local data is scoped to one origin. Avoid large collections until the cost of reading recent rows with history is measured.
+- src/main.tsx owns UI and keyboard events. View → Keyboard shortcuts remaps block, change direction and next entry. The Compiler preset uses Space and Tab per [Compiler Help, Keyboard control and shortcuts](https://cdn.crossword-compiler.com/cc/help/Crossword%20Compiler%20Help.pdf), changes direction on Right and Down, and assigns Period to next entry. It is a subset. The Words list shows grid entries. Candidate commands, search progress and Stop require stages 3–4. Advanced style and clue controls belong to Stage 6. Browser printing is preliminary. PDF output and offline shell caching remain later work.
+
+## Stage 0 handoff at the transition (historical)
+
+Read both root specifications and docs/coverage.md. Run npm ci, npx playwright install, npm run lint, npm test, npm run build and npm run test:e2e with Node 22.14 or later. Use npm run dev for the editor. The blank shell is in src/main.tsx. Next unpassed test G1 uses fixtures/expected.json. Implement src/model.ts and tests to scan CAT / ARE / TEN and compare the six ordered spans before enabling edits in main. Continue through L1, C1, E1, D1 and P1. Keep storage separate. No file format or PDF library selected. External and Mac checks remain open.
+Stage 0 clean npm ci, lint, unit, typecheck, build and three engine smoke passed. Windows Chromium probe (node tests/probes.mjs) measured 100 CSS pixels for five styled print lines, 38196 PDF bytes and 98.5 ms for 400000 generated six-character keys in a cold worker (103 positional buckets). No PDF extraction or embedded-font validation. Independent decoding awaits files.

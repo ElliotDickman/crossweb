@@ -1,0 +1,24 @@
+# Coverage
+
+I means implemented with local checks, B means exercised in a browser, X means verified in another program. A dash means open. Each named manual gate includes every case in the corresponding plan section, including the failure rows.
+
+ID | Reference workflow | Stage | Module | Fixture | Acceptance | State
+---|---|---|---|---|---|---
+S0 | Blank editor and fresh install | 0 | main, CI | themed size | blank editor, clean commands | B
+T0 | Issue 9 review | 0–8 | text | all | catalog check, manual rendered review | I check only
+R0 | Independent files, PDF, index | 0 | probes | synthetic | manual early risk checks | B for print and index probes, files open
+G1 | Number, cross, warn, reflect | 1 | model | tiny, rectangle | grid invariants, rotation, connectivity | I, B for numbering
+L1 | Protect cells, spans and pattern | 1 | model | locked | Gate 1 mirrored edit, locked paste | B, pattern unit tests
+C1 | Match and recover clues | 1 | model | split | Gate 1 renumber and undo, retrieve clue | B
+E1 | Menus, keyboard, panes, views | 1 | main | styles, rebus | keyboard, pane, views, manual Mac | B, Mac open
+D1 | Region tools and structural edits | 1 | model, main | rectangle | drag, resize, region unit tests, manual tools sweep | I, B subset
+P1 | Save, open, checkpoints, conflict | 1 | storage | locked | Gate 1 reload, quota, tabs, copy, migrate | B
+F2 | PUZ and CCXML input, losses and export | 2 | adapters | independent pair needed | manual Gate 2 and format table | –
+W3 | Lists, search, fit, replace | 3 | index | CAT CAR CAN CAP | manual Gate 3 | –
+A4 | Guided, automatic, refill, analysis | 4 | solver | tiny, impossible | manual Gate 4 and brute force | –
+Q5 | Quality, themes, rebuses, inventory | 5 | analysis | sunday, rebus | manual Gate 5 | –
+K6 | Clues, bank, styles, proof | 6 | clues | split, styles | manual Gate 6 | –
+P7 | Layout, profiles and packages | 7 | PDF | sunday | manual Gate 7 and profile table | –
+M8 | Offline, accessibility, performance, parity | 8 | integration | all | manual release matrix and manual audit | –
+
+Original drafts in fixtures/grids.mjs and expected.json were written for this repository. No third-party data or fonts bundled. Coordinates are zero-based row-major. Extras describe setup, including the deliberately impossible list. External puzzle files, expected values and screenshots remain unavailable. Keep permission records and private comparisons in ignored private/. CCW and compiled lists are gaps. No parity claim.
