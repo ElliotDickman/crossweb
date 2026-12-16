@@ -51,6 +51,14 @@ export function losses(p: Project, puz: boolean) {
     t.lost,
     p.lost.map((e) => '#' + e.id),
   )
+  add(
+    t.privateData,
+    entries((e) => !!e.editorial),
+  )
+  add(
+    t.style,
+    cells((c) => !!(c.ink || c.numberInk || c.outline)),
+  )
   if (p.pattern || p.symmetry !== 'half')
     omitted.push(t.settings + ' · ' + t[p.symmetry] + (p.pattern ? ' · ' + t.lockedPattern : ''))
   if (puz) {

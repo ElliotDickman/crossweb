@@ -524,3 +524,25 @@ button.active.down:focus {
     outline: 0 !important;
   }
 }
+.tools form {
+  padding: 6px 0;
+}
+.tools textarea {
+  width: 100%;
+  min-width: 0;
+}
+.highlight {
+  background: var(--soft);
+  border-bottom: 1px dashed var(--blue);
+}
+.outline {
+  position: absolute;
+  inset: 0;
+  border: 2px solid currentColor;
+}
+@media print {
+  .highlight {
+    background: none;
+    border: 0;
+  }
+}

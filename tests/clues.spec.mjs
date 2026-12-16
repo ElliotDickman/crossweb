@@ -1,0 +1,26 @@
+import { test, expect } from '@playwright/test'
+test('edit, link, save, style, reload and proof', async ({ page: p }) => {
+  await p.goto('/')
+  await expect(p.getByRole('gridcell')).toHaveCount(225)
+  async function menu(k, label) {
+    await p.locator('nav').getByText(k, { exact: true }).click()
+    await p.locator('.menu').getByText(label, { exact: true }).click()
+  }
+  await menu('Clues', 'Write clues')
+  await p.locator('#clue-pane textarea').first().fill('An example')
+  await p.getByText('Bold', { exact: true }).click()
+  await p.getByText('Private highlight').click()
+  await p.getByRole('listbox').selectOption({ index: 0 })
+  await p.getByText('Save', { exact: true }).click()
+  await expect(p.locator('.current .highlight')).toContainText('1 Down')
+  await menu('Grid', 'Cell style')
+  await p.locator('[name=useInk]').check()
+  await p.locator('[name=outline]').check()
+  await p.locator('dialog .primary').click()
+  await expect(p.getByRole('status')).toHaveText('Saved on this device')
+  await p.reload()
+  await expect(p.locator('.outline')).toHaveCount(1)
+  await expect(p.locator('.current .highlight')).toContainText('An example')
+  await menu('Clues', 'Check puzzle')
+  await expect(p.getByText('Missing clue · 29')).toBeVisible()
+})

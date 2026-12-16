@@ -1,3 +1,5 @@
+import { Clues, Rich } from './Clues'
+import { references } from './proof'
 import { Construction } from './Construction'
 import { WordPane, modes, type Mode } from './WordPane'
 import type { Proposal } from './fill'
@@ -77,7 +79,7 @@ const coord = (i: number, w: number) => t.position(Math.floor(i / w) + 1, (i % w
 const formText = (data: FormData, k: string) => String(data.get(k) ?? '')
 const sizes = ['15', '21', 'custom']
 function App() {
-  const [mode, setMode] = useState<Mode | 'themes' | 'inventory'>()
+  const [mode, setMode] = useState<Mode | 'themes' | 'inventory' | 'proof' | 'workshop'>()
   const [suggestion, suggest] = useState<Proposal>()
   function leave() {
     setMode(undefined)
@@ -356,7 +358,7 @@ function App() {
       'checks',
     ],
     words: [...modes, 'themes', 'inventory', 'words', 'next', 'previous', 'switch', 'entries'],
-    clues: ['clues', 'editClue', 'lost'],
+    clues: ['workshop', 'proof', 'clues', 'editClue', 'lost'],
     view: [
       'editor',
       'blank',
@@ -405,11 +407,17 @@ function App() {
   }
   function command(k: Command) {
     if (disabled(k)) return
-    if (k === 'themes' || k === 'inventory' || modes.some((m) => m === k)) {
+    if (
+      k === 'proof' ||
+      k === 'workshop' ||
+      k === 'themes' ||
+      k === 'inventory' ||
+      modes.some((m) => m === k)
+    ) {
       close()
       setPane(true)
       suggest(undefined)
-      setMode(k as Mode | 'themes' | 'inventory')
+      setMode(k as Mode | 'themes' | 'inventory' | 'proof' | 'workshop')
       focusGrid.current = false
       return
     }
@@ -562,7 +570,13 @@ function App() {
         break
       case 'reset':
         change((d) => {
-          for (const j of selected) Object.assign(d.cells[j], { circle: false, shade: '', label: '' })
+          for (const j of selected) {
+            const c = d.cells[j]
+            delete c.ink
+            delete c.numberInk
+            delete c.outline
+            Object.assign(c, { circle: false, shade: '', label: '' })
+          }
         }, true)
         break
       case 'paste':
@@ -755,6 +769,15 @@ function App() {
               shade: data.has('shade') ? value('color') : '',
               label: value('label'),
             })
+          for (const j of selected) {
+            const c = d.cells[j]
+            if (data.has('useInk')) c.ink = value('ink')
+            else delete c.ink
+            if (data.has('useNumber')) c.numberInk = value('numberInk')
+            else delete c.numberInk
+            if (data.has('outline')) c.outline = true
+            else delete c.outline
+          }
         }, selected.length > 1)
         break
       case 'symmetry':
@@ -1055,6 +1078,30 @@ function App() {
               />
             </label>
             {field('label', cell.label)}
+            <label>
+              {t.letterColor}
+              <input name="useInk" type="checkbox" defaultChecked={!!cell.ink} />
+              <input
+                aria-label={t.letterColor}
+                name="ink"
+                type="color"
+                defaultValue={cell.ink ?? '#000000'}
+              />
+            </label>
+            <label>
+              {t.numberColor}
+              <input name="useNumber" type="checkbox" defaultChecked={!!cell.numberInk} />
+              <input
+                aria-label={t.numberColor}
+                name="numberInk"
+                type="color"
+                defaultValue={cell.numberInk ?? '#000000'}
+              />
+            </label>
+            <label>
+              {t.border}
+              <input type="checkbox" name="outline" defaultChecked={cell.outline} />
+            </label>
           </>
         )
       case 'rebus':
@@ -1076,10 +1123,11 @@ function App() {
                     change((d) => {
                       const old = d.lost[index],
                         target = d.entries[slot!]
-                      if (target.clue || target.refs.length)
+                      if (target.clue || target.refs.length || target.editorial)
                         d.lost.push({ ...target, id: d.next++, locked: false })
                       Object.assign(target, {
                         clue: old.clue,
+                        editorial: old.editorial,
                         marks: old.marks,
                         refs: old.refs,
                         review: true,
@@ -1382,10 +1430,14 @@ function App() {
                     >
                       {!c.block && (
                         <>
-                          <small>{number}</small>
+                          <small style={{ color: c.numberInk }}>{number}</small>
+                          {c.outline && <i className="outline" />}
                           {view !== 'blank' && (
                             <span
-                              style={{ fontSize: Math.min(0.59, 1.22 / Math.max(1, v.length)) + 'em' }}
+                              style={{
+                                color: c.ink,
+                                fontSize: Math.min(0.59, 1.22 / Math.max(1, v.length)) + 'em',
+                              }}
                             >
                               {v}
                             </span>
@@ -1432,7 +1484,13 @@ function App() {
                 )}
                 <div>{e && view !== 'blank' && pattern(e)}</div>
                 <button disabled={!e || !editing} onClick={() => command('editClue')}>
-                  {e?.clue || t.editClue}
+                  {e?.clue ? (
+                    <span className={editing && e.editorial?.privateMark ? 'highlight' : ''}>
+                      <Rich entry={e} /> {references(p, e, entryName)}
+                    </span>
+                  ) : (
+                    t.editClue
+                  )}
                 </button>
                 {e?.review && <small>{t.review}</small>}
               </section>
@@ -1440,7 +1498,20 @@ function App() {
                 {commandButton('words')}
                 {commandButton('clues')}
               </header>
-              {mode === 'themes' || mode === 'inventory' ? (
+              {mode === 'proof' || mode === 'workshop' ? (
+                <Clues
+                  mode={mode}
+                  p={p}
+                  slot={slot ?? -1}
+                  entryName={entryName}
+                  go={(i, e) => go(i, e?.dir)}
+                  apply={(fn) => {
+                    leave()
+                    change(fn)
+                  }}
+                  leave={leave}
+                />
+              ) : mode === 'themes' || mode === 'inventory' ? (
                 <Construction
                   p={p}
                   id={ws.id}

@@ -1,4 +1,8 @@
-# Stage 5 handoff
+# Stage 6 handoff
+
+Clues → Write clues edits the current record and linked IDs. Save before navigating. Select a range for bold or italic. Plain text edits reset ranges. Use the clue bank for local JSON import/export. Paste table rows as 1A, Tab, clue. Unmatched rows block application. Bulk edits archive prior records. Check puzzle groups warnings by type. Private notes and exceptions stay in the native file. Cell style adds ink, number color and outline. Open K6 checks include full rich text, preset inheritance, grouping by severity, word-list warnings, and style proof on a real printer. Next P7, use deterministic PDF rendering and check anonymous and blank outputs by extraction.
+
+## Historical Stage 5 handoff
 
 Words → Theme entries places ordered phrases in the selected direction. Enter the optional half-turn partner on the same row of the tray. Use H[EA]RT for a four-cell theme. Focus an arrangement to preview, activate it to write and lock. Tray metadata is local to a project ID. Words → Entry list provides statistics. Fill settings store a named configuration locally. Scores by length accepts 3=70,4=80. Excluded and required tags are hard filters. Advanced library-wide testing, automatic token discovery, seeded continuous search and the full two-corner comparison remain open. Next K6, implement linked clues, proof and styles, with split and undo tests.
 

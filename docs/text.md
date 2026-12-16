@@ -42,3 +42,7 @@ Fill is a verb for placing answers. A time limit is a search budget. Keep the ti
 ## Stage 5 · Issue 9 · 2026-12-16
 
 Theme entry and partner are crossword nouns. Distinguish fixed position from lock. Check abbreviated score syntax and counts. Catalog revision is the Stage 5 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.
+
+## Stage 6 · Issue 9 · 2026-12-16
+
+Link is a verb for associating two entries. Private highlight and exception are review nouns. Check proof groups, link names and messages for incomplete clues. Catalog revision is the Stage 6 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.

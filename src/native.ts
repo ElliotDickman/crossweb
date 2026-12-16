@@ -11,7 +11,10 @@ function shape(value: Record<string, unknown>, sample: Record<string, unknown>) 
   }
 }
 function validate(e: Entry) {
-  shape(e, { ...createEntry, at: [], answer: [], refs: [], marks: [] })
+  const { editorial, ...entry } = e
+  if (editorial !== undefined)
+    shape(editorial, { draft: '', note: '', exception: '', privateMark: false })
+  shape(entry, { ...createEntry, at: [], answer: [], refs: [], marks: [] })
   check(
     ['across', 'down'].includes(e.dir) &&
       e.at.length >= 2 &&
@@ -44,7 +47,11 @@ export function decode(raw: string): Project {
       (p.width === p.height || !['quarter', 'diagonal'].includes(p.symmetry)),
   )
   for (const c of p.cells) {
-    shape(c, empty())
+    const { ink, numberInk, outline, ...record } = c
+    shape(record, empty())
+    for (const color of [ink, numberInk])
+      check(color === undefined || (typeof color === 'string' && /^#[0-9a-f]{6}$/i.test(color)))
+    check(outline === undefined || typeof outline === 'boolean')
     check(!c.shade || /^#[0-9a-f]{6}$/i.test(c.shade))
     check(!c.block || (!c.token && !c.display))
   }

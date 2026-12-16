@@ -2,6 +2,9 @@ export type Direction = 'across' | 'down'
 export const symmetries = ['half', 'none', 'horizontal', 'vertical', 'diagonal', 'quarter'] as const
 export type Symmetry = (typeof symmetries)[number]
 export type Cell = {
+  ink?: string
+  numberInk?: string
+  outline?: boolean
   block: boolean
   token: string
   display: string
@@ -12,6 +15,7 @@ export type Cell = {
 }
 export type Span = { dir: Direction; at: number[] }
 export type Entry = Span & {
+  editorial?: { draft: string; note: string; exception: string; privateMark: boolean }
   id: number
   clue: string
   answer: string[]
@@ -160,7 +164,14 @@ function reconcile(p: Project, old: Entry[], map?: Mapping) {
   })
   const referenced = new Set(old.concat(p.lost).flatMap((e) => e.refs))
   for (const e of displaced)
-    if (e.clue || e.answer.some(Boolean) || e.refs.length || e.marks.length || referenced.has(e.id))
+    if (
+      e.editorial ||
+      e.clue ||
+      e.answer.some(Boolean) ||
+      e.refs.length ||
+      e.marks.length ||
+      referenced.has(e.id)
+    )
       p.lost.push(e)
 }
 export type Edit = (draft: Project) => Mapping | void
