@@ -11,13 +11,13 @@ export function useWorkspace() {
   const session = useRef({ id: crypto.randomUUID() as string, revision: 0, failed: false })
   const undo = useRef<Project[]>([]),
     redo = useRef<Project[]>([])
-  function persist(p: Project) {
+  function persist(p: Project, source?: File) {
     const current = session.current
     setProject(p)
     if (current.failed) return
     setStatus('saving')
     const revision = current.revision++
-    save(current.id, revision, p, false, current).then(
+    save(current.id, revision, p, false, current, source).then(
       () => {
         if (session.current === current && revision + 1 === current.revision) setStatus('saved')
       },
@@ -28,14 +28,14 @@ export function useWorkspace() {
       },
     )
   }
-  function open(p: Project, row?: Saved, initial = false) {
+  function open(p: Project, row?: Saved, initial = false, source?: File) {
     session.current = { id: row?.id ?? crypto.randomUUID(), revision: row?.revision ?? 0, failed: false }
     undo.current = []
     redo.current = []
     if (initial) {
       setProject(p)
       setStatus('saved')
-    } else persist(p)
+    } else persist(p, source)
   }
   useEffect(() => {
     recent()

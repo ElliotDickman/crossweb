@@ -69,9 +69,15 @@ export function decode(raw: string): Project {
   return p
 }
 export function download(p: Project) {
+  saveFile(
+    new Blob([JSON.stringify(p)], { type: 'application/json' }),
+    (p.title || 'crossweb') + '.crossweb',
+  )
+}
+export function saveFile(data: Blob, filename: string) {
   const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([JSON.stringify(p)], { type: 'application/json' }))
-  a.download = (p.title || 'crossweb') + '.crossweb'
+  a.href = URL.createObjectURL(data)
+  a.download = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 30000)
 }

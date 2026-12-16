@@ -26,3 +26,7 @@ copy, paste, undo, redo, cut | verbs for edit commands | interface
 project, projects | noun, a saved or open construction document | file management
 
 Check the ordinary vocabulary, inflections and sense of every other catalog term against the dictionary before release. Test numeric labels with 0, 1 and many cells, row and column limits, each direction and lock state, long author values and all recovery errors. Confirm actual speech with VoiceOver. No publisher wording yet.
+
+## Stage 2 · Issue 9 · 2026-12-16
+
+PUZ and CCXML are format names. Player data is a noun phrase for saved solver progress. Original is a noun for the unchanged input. Check loss reports for multiple locations. Catalog revision is the Stage 2 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.

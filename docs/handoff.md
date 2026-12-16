@@ -1,4 +1,8 @@
-# Stage 1 handoff
+# Stage 2 handoff
+
+Open .puz and .ccxml via File or drop. Use Export for conversion. File → Download original retrieves the unchanged source. See docs/formats.md. Gate 2 browser tests pass on three engines. Remaining check F2 needs independent Compiler exports and the application for comparison. Next W3, implement list parsing, worker index and Words pane. Verify CAT, CAR, CAN, CAP and cancellation. Keep index data outside the project. Run README checks at integration.
+
+## Historical Stage 1 handoff
 
 Read AGENTS.md and CROSSWORD-PLAN.md first. See README for commands and controls. The Stage 0 transition record is below. G1 through P1 now run. No Stage 2 adapter work has started.
 

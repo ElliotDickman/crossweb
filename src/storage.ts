@@ -5,6 +5,7 @@ export type Saved = {
   project: Project
   history: Project[]
   pattern: boolean
+  source?: { name: string; bytes: ArrayBuffer }
   time: number
 }
 export class Stale extends Error {}
@@ -47,7 +48,8 @@ export async function recent() {
     db.close()
   }
 }
-async function write(id: string, revision: number, project: Project, pattern: boolean) {
+async function write(id: string, revision: number, project: Project, pattern: boolean, source?: File) {
+  const original = source ? { name: source.name, bytes: await source.arrayBuffer() } : undefined
   const db = await database()
   try {
     await new Promise<void>((resolve, reject) => {
@@ -66,7 +68,15 @@ async function write(id: string, revision: number, project: Project, pattern: bo
         }
         const history = previous ? [previous.project, ...previous.history].slice(0, 8) : []
         try {
-          table.put({ id, revision: revision + 1, project, pattern, time: Date.now(), history })
+          table.put({
+            id,
+            revision: revision + 1,
+            project,
+            pattern,
+            time: Date.now(),
+            history,
+            source: original ?? previous?.source,
+          })
         } catch {
           tx.abort()
         }
@@ -84,11 +94,12 @@ export function save(
   project: Project,
   pattern = false,
   session: object = {},
+  source?: File,
 ) {
   const done = queue.then(async () => {
     if (stopped.has(session)) throw new Stale()
     try {
-      await write(id, revision, project, pattern)
+      await write(id, revision, project, pattern, source)
     } catch (error) {
       stopped.add(session)
       throw error

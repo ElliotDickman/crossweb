@@ -30,7 +30,8 @@ import {
   type Entry,
   type Symmetry,
 } from './model'
-import { decode, download, limit } from './native'
+import { readFile, losses, publish } from './exchange'
+import { saveFile, download, limit } from './native'
 import { savedRows, save, type Saved } from './storage'
 import { useWorkspace } from './workspace'
 import './style.css'
@@ -301,6 +302,7 @@ function App() {
       'details',
       'saveCopy',
       'download',
+      'source',
       'patternSave',
       'patterns',
       'export',
@@ -356,7 +358,7 @@ function App() {
       'keys',
       'exit',
     ],
-    export: ['download'],
+    export: ['download', 'puz', 'xml'],
   }
   const readOnly: Command[] = [
     'new',
@@ -367,6 +369,9 @@ function App() {
     'download',
     'patterns',
     'export',
+    'puz',
+    'xml',
+    'source',
     'checks',
     'entries',
     'words',
@@ -408,6 +413,15 @@ function App() {
         break
       case 'open':
         picker.current?.click()
+        break
+      case 'source':
+        savedRows()
+          .then((rows) => {
+            const file = rows.find((r) => r.id === ws.id)?.source
+            if (file) saveFile(new Blob([file.bytes]), file.name)
+            else setMessage('noSource')
+          })
+          .catch(() => setMessage('failed'))
         break
       case 'download':
       case 'export':
@@ -606,23 +620,23 @@ function App() {
     ev.preventDefault()
   }
 
-  function openProject(next: Project, row?: Saved) {
+  function openProject(next: Project, row?: Saved, source?: File) {
     if (new Blob([JSON.stringify(next)]).size > limit) {
       close()
       setMessage('large')
       return
     }
     if (ws.dirty && dialog !== 'saveCopy' && !window.confirm(t.warning)) return
-    ws.open(next, row)
+    ws.open(next, row, false, source)
     reset()
     setMessage(undefined)
     setConflict(undefined)
   }
   async function importProject(file: File) {
     try {
-      if (file.size > limit) throw RangeError()
-      const raw = new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())
-      openProject(decode(raw))
+      const result = await readFile(file)
+      if (result.warnings.length && !window.confirm([t.original, ...result.warnings].join('\n'))) return
+      openProject(result.project, undefined, file)
     } catch {
       setMessage('invalid')
       focus()
@@ -637,6 +651,16 @@ function App() {
     const dest = (Number(value('row')) - 1) * w + Number(value('col')) - 1
     const title = value('title')
     switch (dialog) {
+      case 'puz':
+      case 'xml':
+        try {
+          publish(p, dialog === 'puz')
+          close()
+        } catch {
+          close()
+          setMessage('unavailable')
+        }
+        break
       case 'keys':
         if (new Set(Object.values(draftKeys)).size !== 3) return
         setKeys(draftKeys)
@@ -806,6 +830,22 @@ function App() {
     )
   }
   function contents(k: Command) {
+    if (k === 'puz' || k === 'xml') {
+      const { blocked, omitted } = losses(p, k === 'puz')
+      return (
+        <>
+          {blocked.length > 0 && <strong>{t.unavailable}</strong>}
+          {blocked.map((s, i) => (
+            <div key={i}>{s}</div>
+          ))}
+          {omitted.length > 0 && <strong>{t.lostData}</strong>}
+          {omitted.map((s, i) => (
+            <div key={i}>{s}</div>
+          ))}
+          {commandButton('download')}
+        </>
+      )
+    }
     switch (k) {
       case 'copyText':
         return (
@@ -1077,18 +1117,19 @@ function App() {
     }
   }
   const dismiss =
-    dialog &&
-    [
-      'recent',
-      'patterns',
-      'recovery',
-      'tools',
-      'lost',
-      'checks',
-      'entries',
-      'blocks',
-      'openCells',
-    ].includes(dialog)
+    (dialog === 'puz' && losses(p, true).blocked.length > 0) ||
+    (dialog &&
+      [
+        'recent',
+        'patterns',
+        'recovery',
+        'tools',
+        'lost',
+        'checks',
+        'entries',
+        'blocks',
+        'openCells',
+      ].includes(dialog))
   const [filters, setFilters] = useState({ words: '', clues: '' })
   function entries(k: 'words' | 'clues') {
     return (
@@ -1117,6 +1158,12 @@ function App() {
   if (loading) return <main>{t.loading}</main>
   return (
     <main
+      onDragOver={(ev) => ev.preventDefault()}
+      onDrop={(ev) => {
+        ev.preventDefault()
+        const file = ev.dataTransfer.files[0]
+        if (file && !dialog) void importProject(file)
+      }}
       onKeyDown={(ev) => {
         if (ev.key === 'Escape' && !dialog && menu) {
           ev.preventDefault()

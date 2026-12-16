@@ -18,6 +18,7 @@ for (const path of readdirSync('src', { recursive: true }).filter(
         ts.isStringLiteral(n.initializer)) ||
       (ts.isStringLiteralLike(n) &&
         /[A-Za-z]{2,} [a-z]{2,}/.test(n.text) &&
+        !(path === 'xml.ts' && n.text.includes('<') && n.text.includes('=')) &&
         !ts.isJsxAttribute(n.parent))
     )
       throw Error(path + ' ' + n.getText())
