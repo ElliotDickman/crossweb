@@ -1,5 +1,5 @@
 import { buildIndex, matches, type Library, type Index } from './words'
-import { fit, type Plan, type Outcome } from './fill'
+import { solve, fit, type Plan, type Outcome } from './fill'
 import type { Project } from './model'
 import { t } from './text'
 export type Request = {
@@ -48,7 +48,7 @@ self.onmessage = ({ data: r }: { data: Request }) => {
         nodes: items.length,
         items: items.slice(r.page * 50, r.page * 50 + 50),
       })
-    }
+    } else send(solve(index, p, plan, (nodes) => send({ nodes })))
   } catch {
     send({ status: 'invalid', items: [], nodes: 0 })
   }

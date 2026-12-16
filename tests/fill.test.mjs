@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fit } from '../src/fill.ts'
+import { solve, fit } from '../src/fill.ts'
 import { buildIndex, defaults, matches, parseList } from '../src/words.ts'
 import { create, edit } from '../src/model.ts'
 const make = (words) =>
@@ -43,10 +43,69 @@ test('scored list patterns, sets, exclusions, anagrams and priority', () => {
     ['CAN', 'CAT', 'CAP'],
   )
 })
+test('known word square, repeats, locked blank and budget', () => {
+  const index = make('CAT ARE TEN')
+  assert.deepEqual(
+    solve(index, p, plan).items.map((r) => r.tokens.join('')),
+    ['CATARETEN'],
+  )
+  assert.equal(solve(index, p, { ...plan, repeats: false }).status, 'impossible')
+  assert.equal(solve(index, p, { ...plan, budget: 0 }).status, 'timeout')
+  assert.equal(
+    solve(
+      index,
+      edit(p, (d) => {
+        d.cells[0].locked = true
+      }),
+      plan,
+    ).status,
+    'conflict',
+  )
+})
+test('compare small grid solutions against exhaustive enumeration', () => {
+  const words = ['AAA', 'AAB', 'ABB', 'BBB', 'BAA'],
+    index = make(words.join(' '))
+  const expected = []
+  for (const a of words)
+    for (const b of words)
+      for (const c of words)
+        if ([0, 1, 2].every((i) => words.includes(a[i] + b[i] + c[i]))) expected.push(a + b + c)
+  assert.deepEqual(
+    solve(index, p, plan)
+      .items.map((r) => r.tokens.join(''))
+      .sort(),
+    expected.sort(),
+  )
+})
 test('fixed rebus uses one crossing square', () => {
   const grid = edit(create(4, 4), (d) => {
     d.cells[1].token = 'EA'
   })
   const items = fit(make('HEART'), grid, plan, false)
   assert.deepEqual(items[0].tokens.slice(0, 4), ['H', 'EA', 'R', 'T'])
+})
+test('scoped refill preserves letters outside the region and locks', () => {
+  const grid = edit(p, (d) => {
+    d.cells[0].token = 'C'
+    d.cells[0].locked = true
+    d.cells[1].token = 'Z'
+  })
+  const result = solve(make('CAT ARE TEN'), grid, { ...plan, replace: true, scope: [0, 1, 2] })
+  assert.deepEqual(result.items[0].tokens, ['C', 'A', 'T', '', '', '', '', '', ''])
+})
+test('crossing support is weaker than a proof', () => {
+  const index = make('CAT CAR ARE TEN')
+  const options = fit(index, p, plan, true)
+  for (const row of options) assert(row.support.every((x) => x > 0))
+  assert(options.length > 0)
+  const impossible = edit(p, (d) => {
+    d.cells[0].token = 'Z'
+  })
+  assert.equal(solve(index, impossible, plan).status, 'impossible')
+})
+test('direct crossings alone cannot certify a distinct completion',()=>{
+ const index=make('AAA AAB ABB BBB BAA')
+ const distinct={...plan,repeats:false}
+ assert.equal(fit(index,p,distinct,true).length,5)
+ assert.equal(solve(index,p,distinct).status,'impossible')
 })

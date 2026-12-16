@@ -95,3 +95,165 @@ export function fit(index: Index, p: Project, plan: Plan, supported: boolean, sh
   }
   return options
 }
+export function solve(
+  index: Index,
+  p: Project,
+  plan: Plan,
+  progress?: (nodes: number) => void,
+): Outcome {
+  const start = performance.now(),
+    fixed = protectedAt(p),
+    scope = new Set(plan.scope)
+  const editable = (i: number) => scope.has(i) && !fixed.has(i) && !p.cells[i].block
+  const original = baseTokens(p, plan)
+  const slots = p.entries.filter((a) => a.at.some((i) => editable(i) && !original[i]))
+  const used = new Set<string>()
+  const result: Outcome = { status: 'impossible', items: [], nodes: 0 }
+  for (const a of p.entries)
+    if (a.at.every((i) => original[i])) {
+      const k = pattern(a, original)
+      if (!compatible(k, used, plan)) return { ...result, status: 'conflict', dead: a.at[0] }
+      used.add(k)
+    }
+  const target = p.cells.flatMap((c, i) => (!c.block && scope.has(i) && !original[i] ? [i] : []))
+  if (target.some((i) => fixed.has(i) || !slots.some((a) => a.at.includes(i))))
+    return { ...result, status: 'conflict' }
+  let seed = plan.seed >>> 0
+  const cache = new Map<string, Candidate[]>()
+  function candidates(s: string) {
+    let list = cache.get(s)
+    if (!list) {
+      list = matches(index, s, plan.filter)
+      if (plan.seed)
+        for (let i = 1; i < list.length; i++) {
+          seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+          const j = seed % (i + 1)
+          if (list[j].score === list[i].score) [list[j], list[i]] = [list[i], list[j]]
+        }
+      if (cache.size < 10000) cache.set(s, list)
+    }
+    return list
+  }
+  function verify(tokens: string[]) {
+    if (target.some((i) => !tokens[i]) || tokens.some((v, i) => !editable(i) && v !== original[i]))
+      return
+    const seen = new Set(used),
+      scores: number[] = []
+    for (const a of slots) {
+      const s = pattern(a, tokens)
+      if (s.includes('?')) {
+        if (!candidates(s).length) return
+        continue
+      }
+      const row = index.all.get(s)
+      if (!row || !compatible(s, seen, plan) || !candidates(s).length) return
+      seen.add(s)
+      scores.push(row.score)
+    }
+    result.items.push({
+      tokens,
+      score: scores.reduce((a, b) => a + b, 0),
+      weakest: scores.length ? Math.min(...scores) : 0,
+    })
+    result.status = 'complete'
+  }
+  function search(tokens: string[]) {
+    if (result.items.length >= plan.solutions || String(result.status) === 'timeout') return
+    if (performance.now() - start >= plan.budget) {
+      result.status = 'timeout'
+      return
+    }
+    if (++result.nodes % 100 === 0) progress?.(result.nodes)
+    const seen = new Set(used)
+    const active: Entry[] = []
+    for (const a of slots) {
+      const s = pattern(a, tokens)
+      if (!s.includes('?')) {
+        if (!compatible(s, seen, plan) || !candidates(s).length) {
+          result.dead ??= a.at[0]
+          return
+        }
+        seen.add(s)
+      } else if (a.at.some((i) => editable(i) && !tokens[i])) active.push(a)
+      else if (!candidates(s).length) return
+    }
+    if (!active.length) {
+      verify(tokens)
+      return
+    }
+    const domains = new Map<Entry, Candidate[]>()
+    const edges = new Map<number, { entry: Entry; offset: number }[]>()
+    let choice: Entry | undefined,
+      list: Candidate[] = []
+    for (const a of active) {
+      const full = a.at.every((i) => tokens[i] || editable(i))
+      const options = candidates(pattern(a, tokens)).filter(
+        (r) => !full || compatible(r.key, seen, plan),
+      )
+      if (!options.length) {
+        result.dead ??= a.at[0]
+        return
+      }
+      domains.set(a, options)
+      let offset = 0
+      for (const i of a.at) {
+        if (!tokens[i] && editable(i)) {
+          if (!edges.has(i)) edges.set(i, [])
+          edges.get(i)!.push({ entry: a, offset })
+        }
+        offset += normalize(tokens[i]).length || 1
+      }
+    }
+    // Propagate until every shared position has support on both sides.
+    let changed = true
+    while (changed) {
+      changed = false
+      for (const [i, edge] of edges) {
+        if (edge.length !== 2) continue
+        for (const side of [0, 1]) {
+          const x = edge[side],
+            y = edge[1 - side]
+          const allowed = new Set(domains.get(y.entry)!.map((r) => r.key[y.offset]))
+          const list = domains.get(x.entry)!
+          const filtered = list.filter((r) => allowed.has(r.key[x.offset]))
+          if (!filtered.length) {
+            result.dead ??= i
+            return
+          }
+          if (filtered.length !== list.length) {
+            domains.set(x.entry, filtered)
+            changed = true
+          }
+          if (performance.now() - start >= plan.budget) {
+            result.status = 'timeout'
+            return
+          }
+        }
+      }
+    }
+    for (const [a, options] of domains) {
+      if (
+        !choice ||
+        options.length < list.length ||
+        (options.length === list.length && a === p.entries[plan.slot])
+      ) {
+        choice = a
+        list = options
+      }
+    }
+    const tried = new Set<string>()
+    for (const r of list) {
+      if (result.items.length >= plan.solutions || String(result.status) === 'timeout') break
+      const next = place(choice!, r.key, tokens)
+      for (const i of choice!.at) if (!editable(i)) next[i] = tokens[i]
+      const signature = choice!.at.map((i) => next[i]).join('|')
+      if (!tried.has(signature)) {
+        tried.add(signature)
+        search(next)
+      }
+    }
+  }
+  search(original)
+  result.items.sort((a, b) => b.weakest - a.weakest || b.score - a.score)
+  return result
+}

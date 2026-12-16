@@ -1,4 +1,8 @@
-# Stage 3 handoff
+# Stage 4 handoff
+
+Words → Fill grid, select Allow repeats, then Start on a blank 3×3. Focus a solution for preview and Enter to commit. Fill selection releases eligible selected cells. Find fits → Fill grid tests an explicit chain from a candidate. Search is scoped to enabled lists and filters. Worker jobs have revision and job checks and Stop terminates the worker. Tests compare 3×3 solutions with exhaustive enumeration. Open A4 checks include saved decision point resume, continuous background analysis and evidence for forced entries. Next Q5, theme arrangements and inventory with a 21×21 fixture.
+
+## Historical Stage 3 handoff
 
 Words → Word lists manages IndexedDB data separate from the puzzle. Original sample only, six words. First enabled source wins after personal overrides and bans. Plain lines use 50 by default. Semicolon, comma or tab fields use word, score (0–100), tags. Preview shows up to 30 rejected row numbers. Multiline quoted CSV and arbitrary score scaling remain open. Search words accepts ?, *, [ABC], [!ABC], filters and anagrams. Find fits previews on focus, Enter commits and Escape discards. The first 200 quick fits per length are considered for alternative sorting. Independent search pages 50 rows. Full-scale profiling remains open. Next A4, use the same search.worker.ts and fill.ts for small brute-force comparisons, scoped preview, Stop and stale result tests.
 

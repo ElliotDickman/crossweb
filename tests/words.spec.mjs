@@ -50,18 +50,68 @@ test('list import, priority, enable and undo', async ({ page: p }) => {
   await tiny(p)
   await words(p, 'Word lists')
   await p.getByText('Import list').click()
-  await p
-    .locator('.tools input[type=file]')
-    .setInputFiles({
-      name: 'extra.tsv',
-      mimeType: 'text/plain',
-      buffer: Buffer.from('CAT\t99\nXXX\t150'),
-    })
-  await expect(p.getByText('Rows · 1', {exact:true})).toBeVisible()
+  await p.locator('.tools input[type=file]').setInputFiles({
+    name: 'extra.tsv',
+    mimeType: 'text/plain',
+    buffer: Buffer.from('CAT\t99\nXXX\t150'),
+  })
+  await expect(p.getByText('Rows · 1', { exact: true })).toBeVisible()
   await p.locator('.tools').getByText('Add', { exact: true }).click()
   await p.locator('.tools').getByRole('checkbox').first().uncheck()
   await p.locator('.tools').getByText('Undo').click()
   await words(p, 'Search words')
   await p.getByLabel('Pattern', { exact: true }).fill('CAT')
   await expect(p.locator('.candidate')).toContainText('99 · extra.tsv')
+})
+test('automatic fill and undo with repeated answers', async ({ page: p }) => {
+  await tiny(p)
+  await words(p, 'Fill grid')
+  await p.getByLabel('Allow repeats').check()
+  await p.getByText('Start', { exact: true }).click()
+  await expect(p.locator('.candidate').first()).toBeVisible()
+  await p.locator('.candidate').first().focus()
+  await expect(p.locator('.preview')).toHaveCount(9)
+  await p.keyboard.press('Enter')
+  await expect(p.locator('[role=gridcell] span')).toHaveText([
+    'C',
+    'A',
+    'T',
+    'A',
+    'R',
+    'E',
+    'T',
+    'E',
+    'N',
+  ])
+  await p.keyboard.press('Meta+z')
+  await expect(p.locator('[role=gridcell] span')).toHaveText(Array(9).fill(''))
+})
+test('stop and late messages cannot write a revision', async ({ page: p }) => {
+  await p.addInitScript(() => {
+    const Native = window.Worker
+    window.Worker = class extends Native {
+      postMessage(msg) {
+        const callback = this.onmessage
+        setTimeout(
+          () =>
+            callback({
+              data: {
+                ...msg,
+                status: 'complete',
+                nodes: 1,
+                items: [{ tokens: Array(9).fill('Z'), score: 1, weakest: 1 }],
+              },
+            }),
+          300,
+        )
+      }
+    }
+  })
+  await tiny(p)
+  await words(p, 'Fill grid')
+  await p.getByText('Start', { exact: true }).click()
+  await p.getByText('Stop', { exact: true }).click()
+  await p.waitForTimeout(400)
+  await expect(p.locator('.candidate')).toHaveCount(0)
+  await expect(p.locator('header').getByText('Undo').first()).toBeDisabled()
 })

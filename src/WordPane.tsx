@@ -1,11 +1,11 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef, useMemo } from 'react'
 import { type Project, type Edit, blocks } from './model'
 import { defaults, parseList, normalize, valid, type Library, type Candidate } from './words'
 import { type Outcome, type Proposal } from './fill'
 import { localData } from './storage'
 import { saveFile } from './native'
 import { t } from './text'
-export const modes = ['search', 'find', 'library'] as const
+export const modes = ['search', 'find', 'library', 'fill', 'refill'] as const
 export type Mode = (typeof modes)[number]
 const sample: Library = {
   personal: [],
@@ -46,6 +46,7 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
     [supported, support] = useState(false),
     [shorter, shorten] = useState(false),
     [sort, order] = useState('score')
+  const [nodes, count] = useState(0)
   const [page, setPage] = useState(0),
     [result, setResult] = useState<Outcome>(),
     [busy, setBusy] = useState(false),
@@ -61,7 +62,7 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
     rev = useRef(0),
     indexed = useRef<Library>(undefined)
   const entry = p.entries[slot],
-    fill = false
+    fill = mode === 'fill' || mode === 'refill'
   const key = selection.join(',')
   const { filter } = config
   const parsed = useMemo(
@@ -143,8 +144,9 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
     setResult(undefined)
     preview()
   }
-  function run() {
+  function run(chain?: Proposal) {
     if (!lib || mode === 'library' || (mode === 'find' && !entry)) return
+    count(0)
     const id = ++job.current
     const w = (worker.current ??= new Worker(new URL('./search.worker.ts', import.meta.url), {
       type: 'module',
@@ -161,6 +163,7 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
     preview()
     w.onmessage = ({ data }) => {
       if (id !== job.current || data.id !== id || data.revision !== revision) return
+      count(data.nodes)
       if (data.status) {
         setResult(data)
         setBusy(false)
@@ -172,14 +175,19 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
         report(t.badSearch)
       }
     }
-    const scope = selection
+    const scope = chain || mode === 'fill' ? p.cells.map((_, i) => i) : selection
     w.postMessage({
       id,
       revision,
       library,
-      p,
-      plan: { ...config, slot, scope, replace: mode === 'find' && config.replace },
-      mode,
+      p: chain ? { ...p, cells: p.cells.map((c, i) => ({ ...c, token: chain.tokens[i] })) } : p,
+      plan: {
+        ...config,
+        slot,
+        scope,
+        replace: mode === 'refill' || (mode === 'find' && config.replace),
+      },
+      mode: chain ? 'fill' : mode,
       query,
       supported,
       sort,
@@ -190,7 +198,7 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
   useEffect(() => {
     setPage(0)
   }, [mode, p, slot, key, lib, query, config, sort, supported, shorter])
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (busy) stop()
     else {
       job.current++
@@ -199,7 +207,7 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
       setBusy(false)
     }
     if (mode === 'library' || fill || !lib) return
-    const timer = setTimeout(run, 65)
+    const timer = setTimeout(() => run(), 65)
     return () => clearTimeout(timer)
   }, [mode, p, slot, key, lib, query, config, sort, supported, shorter, page])
   useEffect(() => {
@@ -477,6 +485,25 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
                 />
               </label>
             ))}
+            {(['seed', 'budget', 'fragment', 'solutions'] as const).map((k) => (
+              <label key={k}>
+                {k === 'solutions' ? t.alternatives : t[k]}
+                <input
+                  type="number"
+                  min={0}
+                  value={config[k]}
+                  onChange={(e) =>
+                    setConfig({
+                      ...config,
+                      [k]: Math.min(
+                        k === 'solutions' ? 50 : 60000,
+                        Math.max(k === 'seed' || k === 'fragment' ? 0 : 1, Math.floor(+e.target.value)),
+                      ),
+                    })
+                  }
+                />
+              </label>
+            ))}
             <label>
               {t.title}
               <input value={name} onChange={(e) => setName(e.target.value)} />
@@ -513,7 +540,12 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
               />
             </label>
           )}
-          {fill && !busy && <button onClick={run}>{t.start}</button>}
+          {fill && !busy && <button onClick={() => run()}>{t.start}</button>}
+          {busy && (
+            <span>
+              {t.running} · {nodes}
+            </span>
+          )}
           {busy && (
             <button
               onClick={() => {
@@ -562,6 +594,9 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
                         item.weakest}
                   </button>
                   {item.support && <small>{item.support.join(' / ')}</small>}
+                  {mode === 'find' && item.entry && item.block === undefined && !config.replace && (
+                    <button onClick={() => run(item)}>{t.fill}</button>
+                  )}
                   {item.entry && controls(item.entry)}
                 </section>
               ))}
