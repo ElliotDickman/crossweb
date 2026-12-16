@@ -11,6 +11,7 @@ G1 | Number, cross, warn, reflect | 1 | model | tiny, rectangle | grid invariant
 L1 | Protect cells, spans and pattern | 1 | model | locked | Gate 1 mirrored edit, locked paste | B, pattern unit tests
 C1 | Match and recover clues | 1 | model | split | Gate 1 renumber and undo, retrieve clue | B
 E1 | Menus, keyboard, panes, views | 1 | main | styles, rebus | keyboard, pane, views, manual Mac | B, Mac open
+E1m | Mobile grid, keyboard and zoom | 1, 8 | main, viewport, gridTouch, style | mobile.spec | touch entry, focus, simulated keyboard resize and pan, rotation, pinch, Fit, block cancellation | B in emulation, physical iOS Chrome, Safari and VoiceOver open
 D1 | Region tools and structural edits | 1 | model, main | rectangle | drag, resize, region unit tests, manual tools sweep | I, B subset
 P1 | Save, open, checkpoints, conflict | 1 | storage | locked | Gate 1 reload, quota, tabs, copy, migrate | B
 F2 | PUZ and CCXML input, losses and export | 2 | adapters | independent pair needed | manual Gate 2 and format table | B, X tiny PUZ with puzpy only

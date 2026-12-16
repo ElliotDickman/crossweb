@@ -1,3 +1,5 @@
+import { useGridTouch } from './gridTouch'
+import { watchViewport, revealCursor } from './viewport'
 import { Publish } from './Publish'
 import { Clues, Rich } from './Clues'
 import { references } from './proof'
@@ -79,7 +81,39 @@ const name = (p: Project) => p.title || t.untitled
 const coord = (i: number, w: number) => t.position(Math.floor(i / w) + 1, (i % w) + 1)
 const formText = (data: FormData, k: string) => String(data.get(k) ?? '')
 const sizes = ['15', '21', 'custom']
+// A stable editable target lets native keyboards delete on an empty cell.
+const caret = '\u200b'
 function App() {
+  useLayoutEffect(watchViewport, [])
+  const typing = useRef<HTMLInputElement>(null)
+  const touch = useRef(false)
+  const [writing, setWriting] = useState(false)
+  function startTyping() {
+    const input = typing.current
+    if (!input) return
+    focusGrid.current = false
+    input.focus({ preventScroll: true })
+    input.setSelectionRange(input.value.length, input.value.length)
+  }
+  function finishTyping() {
+    typing.current?.blur()
+    focus()
+  }
+  function mobileText(input: HTMLInputElement, deleting = false) {
+    const value = input.value.replaceAll(caret, '')
+    input.value = caret
+    input.setSelectionRange(1, 1)
+    if (deleting) {
+      type('', -1)
+      return
+    }
+    if (value === keys.switch) command('switch')
+    else if (value === keys.next) command('next')
+    else if (value === keys.block) command('block')
+    else if (/^\p{L}\p{M}*$/u.test(value)) type(value, 1)
+    else if (value) change((d) => paste(d, i, dir, value), true)
+  }
+
   const [publishing, publishPDF] = useState(false)
   const [mode, setMode] = useState<Mode | 'themes' | 'inventory' | 'proof' | 'workshop'>()
   const [suggestion, suggest] = useState<Proposal>()
@@ -122,9 +156,11 @@ function App() {
   const [pane, setPane] = useState(true),
     [second, setSecond] = useState(false),
     [tab, setTab] = useState<'words' | 'clues'>('words')
-  const [zoom, setZoom] = useState(1),
+  const [requestedZoom, setZoom] = useState(1),
     [side, setSide] = useState(290),
-    [size, setSize] = useState(32)
+    [fitSize, setFitSize] = useState(32)
+  const zoom = Math.max(14 / fitSize, requestedZoom)
+  const size = Math.max(14, Math.floor(fitSize * zoom))
   const [tool, setTool] = useState(false),
     [stroke, renderStroke] = useState<{ indices: number[]; block: boolean }>()
   // Pointer events can arrive before React paints the previous move.
@@ -145,6 +181,7 @@ function App() {
   const board = useRef<HTMLDivElement>(null),
     modal = useRef<HTMLDialogElement>(null),
     picker = useRef<HTMLInputElement>(null)
+  const gestures = useGridTouch(board, zoom, size, setZoom, () => setStroke(undefined))
   const focusGrid = useRef(true),
     anchor = useRef(0)
   const loading = ws.status === 'loading'
@@ -153,9 +190,10 @@ function App() {
   const pattern = (a: Entry) => a.answer.map((v) => (v.length > 1 ? '[' + v + ']' : v || '·')).join('')
   const count = p.cells.filter((c) => c.block).length
   function focus() {
+    if (typing.current && document.activeElement === typing.current) return
     focusGrid.current = true
     requestAnimationFrame(() => {
-      if (!modal.current?.open && focusGrid.current)
+      if (!modal.current?.open && focusGrid.current && document.activeElement !== typing.current)
         board.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true })
     })
   }
@@ -190,27 +228,40 @@ function App() {
   useLayoutEffect(() => {
     if (!board.current) return
     const box = board.current
-    const observer = new ResizeObserver(() => {
-      setSize(
+    const measure = () => {
+      const inset = parseFloat(getComputedStyle(box).paddingLeft) * 2 + 4
+      revealCursor(box)
+      setFitSize(
         Math.max(
-          18,
-          Math.floor(Math.min((box.clientWidth - 32) / w, (box.clientHeight - 32) / h) * zoom),
+          window.matchMedia('(max-width:750px),(any-pointer:coarse)').matches ? 14 : 18,
+          Math.floor(Math.min((box.clientWidth - inset) / w, (box.clientHeight - inset) / h)),
         ),
       )
-    })
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
     observer.observe(box)
     return () => observer.disconnect()
-  }, [w, h, zoom, loading])
+  }, [w, h, loading])
   useLayoutEffect(() => {
     if (loading) return
     const target = board.current?.querySelector<HTMLElement>('[tabindex="0"]')
-    if (focusGrid.current && !dialog && !menu) target?.focus({ preventScroll: true })
-    target?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    if (
+      focusGrid.current &&
+      !dialog &&
+      !menu &&
+      !publishing &&
+      document.activeElement !== typing.current
+    )
+      target?.focus({ preventScroll: true })
+    if (board.current) revealCursor(board.current)
   }, [i, dir, loading, size, dialog, menu, p])
   useLayoutEffect(() => {
     if (dialog) {
       modal.current?.showModal()
-      modal.current?.querySelector<HTMLElement>('input,textarea,select,button:enabled')?.focus()
+      modal.current
+        ?.querySelector<HTMLElement>('input:not([type=hidden]),textarea,select,button:enabled')
+        ?.focus({ preventScroll: true })
     } else if (modal.current?.open) {
       modal.current.close()
       if (focusGrid.current)
@@ -850,6 +901,7 @@ function App() {
       <button
         type="button"
         key={k}
+        data-command={k}
         disabled={disabled(k)}
         aria-pressed={pressed}
         onClick={() => command(k)}
@@ -1243,6 +1295,10 @@ function App() {
   if (loading) return <main>{t.loading}</main>
   return (
     <main
+      className={writing ? 'writing' : undefined}
+      onFocusCapture={(ev) => {
+        if (ev.target.matches('input,textarea,select')) focusGrid.current = false
+      }}
       onDragOver={(ev) => ev.preventDefault()}
       onDrop={(ev) => {
         ev.preventDefault()
@@ -1306,7 +1362,31 @@ function App() {
         <strong>{name(p)}</strong>
         <span role="status">{t[ws.status]}</span>
       </nav>
-      <header>
+      <header
+        onPointerDown={(ev) => {
+          if (writing) ev.preventDefault()
+        }}
+      >
+        {editing && (
+          <button
+            className="keyboard-toggle"
+            disabled={!writing && (tool || cell.block)}
+            onPointerDown={(ev) => ev.preventDefault()}
+            onClick={() => (writing ? finishTyping() : startTyping())}
+          >
+            {writing ? t.done : t.keyboard}
+          </button>
+        )}
+        {writing && (
+          <button
+            className="typing-dir"
+            aria-label={t.switch}
+            onPointerDown={(ev) => ev.preventDefault()}
+            onClick={() => command('switch')}
+          >
+            {t[dir]}
+          </button>
+        )}
         {commandButton('undo', false)}
         {commandButton('redo', false)}
         <b />
@@ -1315,21 +1395,99 @@ function App() {
         {commandButton('editClue', false)}
         <b />
         {commandButton('fit', false)}
+        <div className="grid-zoom">
+          <button
+            aria-label={t.zoomOut}
+            disabled={zoom <= 0.5 || size <= 14}
+            onClick={() => command('zoomOut')}
+          >
+            {t.minus}
+          </button>
+          <button aria-label={t.fit} onClick={() => command('fit')}>
+            {t.fitShort}
+          </button>
+          <button aria-label={t.zoomIn} disabled={zoom >= 5} onClick={() => command('zoomIn')}>
+            {t.plus}
+          </button>
+        </div>
         {commandButton('pane', false)}
         <span>
           {p.pattern && t.lockedPattern} {t[p.symmetry]}
         </span>
       </header>
       <div className="work">
+        {editing && (
+          <input
+            className="grid-input"
+            ref={typing}
+            tabIndex={-1}
+            aria-label={[
+              t.gridInput,
+              coord(i, w),
+              e ? entryName(e) : t[dir],
+              cell.token || t.empty,
+              fixed.has(i) ? t.locked : '',
+            ].join(' ')}
+            defaultValue={caret}
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="characters"
+            spellCheck={false}
+            enterKeyHint="done"
+            onFocus={() => {
+              focusGrid.current = false
+              setWriting(true)
+            }}
+            onBlur={() => setWriting(false)}
+            onKeyDown={(ev) => {
+              if (ev.nativeEvent.isComposing) return
+              if (ev.key === 'Enter' || ev.key === 'Escape') {
+                ev.preventDefault()
+                finishTyping()
+              } else if (ev.ctrlKey || ev.metaKey || ev.key.startsWith('Arrow') || ev.key === 'Tab')
+                keyDown(ev)
+            }}
+            onInput={(ev) => {
+              const event = ev.nativeEvent as InputEvent
+              if (!event.isComposing)
+                mobileText(
+                  ev.currentTarget,
+                  event.inputType?.startsWith('delete') || ev.currentTarget.value === '',
+                )
+            }}
+            onCompositionEnd={(ev) => {
+              if (ev.currentTarget.value !== caret) mobileText(ev.currentTarget)
+            }}
+            onPaste={(ev) => {
+              ev.preventDefault()
+              const text = ev.clipboardData.getData('text/plain')
+              if (text && text.length <= limit) change((d) => paste(d, i, dir, text), true)
+              else if (text) setMessage('large')
+            }}
+          />
+        )}
         <div
           className="board"
           ref={board}
-          onPointerDown={() => {
-            focusGrid.current = true
+          onPointerDown={(ev) => {
+            if (ev.pointerType !== 'touch') focusGrid.current = true
+          }}
+          onPointerMove={(ev) => {
+            const stroke = currentStroke.current
+            if (ev.pointerType !== 'touch' || !stroke) return
+            const el = document
+              .elementFromPoint(ev.clientX, ev.clientY)
+              ?.closest<HTMLElement>('[data-index]')
+            if (el && ev.currentTarget.contains(el)) {
+              const j = Number(el.dataset.index)
+              if (!stroke.indices.includes(j)) setStroke({ ...stroke, indices: [...stroke.indices, j] })
+            }
           }}
         >
           <div
+            {...gestures}
             role="grid"
+            className={tool ? 'painting' : undefined}
             aria-label={t.grid}
             aria-rowcount={h}
             aria-colcount={w}
@@ -1381,6 +1539,7 @@ function App() {
                     <button
                       key={j}
                       role="gridcell"
+                      data-index={j}
                       tabIndex={active ? 0 : -1}
                       aria-label={label}
                       aria-selected={editing && selected.includes(j)}
@@ -1421,7 +1580,9 @@ function App() {
                       }}
                       onPointerDown={(ev) => {
                         if (ev.button !== 0) return
+                        touch.current = ev.pointerType === 'touch'
                         ev.preventDefault()
+                        if (touch.current && !tool) return
                         if (tool && editing) {
                           setStroke({ indices: [j], block: !c.block })
                           go(j)
@@ -1433,13 +1594,20 @@ function App() {
                           )
                       }}
                       onPointerEnter={(ev) => {
+                        if (ev.pointerType === 'touch') return
                         const activeStroke = currentStroke.current
                         if (activeStroke && !activeStroke.indices.includes(j))
                           setStroke({ ...activeStroke, indices: [...activeStroke.indices, j] })
                         else if (!tool && ev.buttons === 1 && editing) go(j, dir, true)
                       }}
                       onClick={(ev) => {
-                        if (!ev.detail) go(j, active && dir === 'across' ? 'down' : 'across')
+                        if (touch.current && !tool && ev.detail) {
+                          if (editing && !c.block) startTyping()
+                          else typing.current?.blur()
+                          go(j, writing && active ? (dir === 'across' ? 'down' : 'across') : dir)
+                        } else if (!ev.detail)
+                          go(j, active ? (dir === 'across' ? 'down' : 'across') : dir)
+                        touch.current = false
                       }}
                     >
                       {!c.block && (
@@ -1573,10 +1741,17 @@ function App() {
           </>
         )}
       </div>
-      <footer>
+      <footer
+        className={
+          message || conflict !== undefined || (ws.dirty && ws.status !== 'saving')
+            ? 'notice'
+            : undefined
+        }
+      >
         {(['entries', 'blocks', 'openCells', 'checks'] as const).map((k, index) => (
-          <button key={k} onClick={() => command(k)}>
-            {t[k]} ·{' '}
+          <button className="stat" key={k} onClick={() => command(k)}>
+            {t[k]}
+            <span className="separator"> · </span>
             {
               [
                 p.entries.length,
@@ -1589,7 +1764,13 @@ function App() {
             }
           </button>
         ))}
-        <span aria-live="polite">{message ? t[message] : coord(i, w) + ' · ' + t[dir]}</span>
+        <span aria-live="polite">
+          {message
+            ? t[message]
+            : ws.dirty && ws.status !== 'saving'
+              ? t[ws.status]
+              : coord(i, w) + ' · ' + t[dir]}
+        </span>
         {conflict !== undefined && <button onClick={() => go(conflict)}>{t.go}</button>}
         {ws.dirty && ws.status !== 'saving' && commandButton('download')}
       </footer>

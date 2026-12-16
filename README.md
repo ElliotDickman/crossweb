@@ -7,6 +7,8 @@ A local American crossword editor for construction and native project files.
 Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address Vite prints. Keep the same address and browser profile to access saved projects.
 
 - Click a square to select it. Click it again or press Space to change direction. Type letters, use Tab and Shift+Tab for entries, and press Escape to reach File. F6 focuses the side pane. Use Shift+F10 for cell tools.
+- On a phone, tap an open square to type. Tap the active square again or tap Across or Down to change direction. Tap Done to close the keyboard. Tap Keyboard to resume.
+- Pinch the grid or tap + and − to zoom. Drag with one finger to pan when Block tool is off. Tap Fit to restore the grid size.
 - Use Period for a symmetric block or turn on Block tool and drag. Shift+arrows or drag selects a rectangle. Edit contains other selection and region commands. Copy and Paste preserve grid cells and style within the editor. Copy text gives a plain representation. A dot is a blank and a hash is a block in copied text. Paste text into open squares, using one line along the entry or multiple lines by row.
 - Use Grid to lock a cell, the current entry or the layout. Multiple lock sources can protect one cell. Use Clues to edit the active clue or retrieve text from a previous span.
 - File → Save a copy creates a named local project. File → Download project saves portable JSON with the `.crossweb` extension. Use File → Open to load it into a separate project. Browser storage can be cleared. Keep a downloaded copy outside the browser.

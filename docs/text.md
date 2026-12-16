@@ -58,3 +58,7 @@ Offline is the disconnected state. Review the recovery instruction if registrati
 ## Fill adjustment · 2026-12-16
 
 Resume is a verb for continuing a suspended fill. Issue 9 review pending. Current catalog SHA-256 CAE53E239D231FC14116BC47DEA1FD7F6CE33199D1763BBACE777BA4FC20EB14.
+
+## Mobile editor · 2026-12-16
+
+Keyboard opens the input for the selected square. Done ends grid input. Type in the grid names the input. Fit uses the accessible name Fit grid. The + and − buttons use Zoom in and Zoom out. Issue 9 vocabulary, grammar and rendered review remain open. Current catalog SHA-256 506E76C2D3A4644E8D4CF9A06B0EC230323350F64E651367F036BA4387C0A1EC.
