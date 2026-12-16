@@ -22,7 +22,7 @@ Read AGENTS.md and CROSSWORD-PLAN.md, then docs/handoff.md and docs/coverage.md.
 ## Construction and publication
 
 - Use File → Open or drop a native, PUZ or CCXML file. See [format evidence](docs/formats.md) before relying on a conversion.
-- Words → Word lists starts with six original sample entries. Import your own list locally. Search with C?T, CA*, [ABC] or [!ABC]. Use Find fits for the selected slot. Focus a choice to preview. Press Enter to apply, or Escape to cancel. Fill grid and Fill selection run in the same worker. Fill selection can replace unlocked letters.
+- Words → Word lists starts with six original sample entries. Import your own list locally. Search with C?T, CA*, [ABC] or [!ABC]. Use Find fits for the selected slot. Focus a choice to preview. Press Enter to apply, or Escape to cancel. Fill grid and Fill selection run in the same worker. Fill selection can replace unlocked letters. Stop pauses at a decision point when possible. Resume continues in the same pane. If the worker had to terminate, Start begins a new search.
 - Words → Theme entries uses brackets for a rebus such as H[EA]RT. Add ordered phrases and optional half-turn partners. Activate an arrangement to place and lock it.
 - Clues → Write clues provides linked IDs, bold and italic ranges, bulk editing and a local clue bank. Save your draft before navigating. Use Check puzzle for grouped warnings.
 - Export → PDF produces a selected document and a separate optional checklist. Choose Preview PDF before downloading. Set cell size to zero for automatic fitting. Anonymous mode excludes author and contact fields. Check author-supplied titles, clues, comments, filenames and instructions for identifying information yourself. No submissions are sent.

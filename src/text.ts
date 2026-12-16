@@ -173,6 +173,7 @@ export const t = {
   grayscale: 'Gray scale',
   fileType: 'Contents',
   offlineFailed: 'Cannot save the app for offline use. Connect to the network to open the editor.',
+  resume: 'Resume',
   app: 'Crossweb',
   grid: 'Grid',
   file: 'File',

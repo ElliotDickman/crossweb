@@ -1,8 +1,9 @@
 import { buildIndex, matches, type Library, type Index } from './words'
-import { solve, fit, type Plan, type Outcome } from './fill'
+import { decisions, fit, type Plan, type Outcome } from './fill'
 import type { Project } from './model'
 import { t } from './text'
 export type Request = {
+  action?: 'pause' | 'resume'
   id: number
   revision: number
   library?: Library
@@ -17,8 +18,41 @@ export type Request = {
 }
 let index: Index,
   revision = -1
+let active:
+  { id: number; revision: number; run: Generator<number, Outcome>; paused: boolean } | undefined
+function advance(task: NonNullable<typeof active>) {
+  if (active !== task || task.paused) return
+  const { id, revision, run } = task
+  try {
+    const start = performance.now()
+    let step = run.next()
+    while (!step.done && performance.now() - start < 12) step = run.next()
+    if (step.done) {
+      active = undefined
+      postMessage({ id, revision, ...step.value })
+      return
+    }
+    postMessage({ id, revision, nodes: step.value })
+    setTimeout(() => advance(task), 0)
+  } catch {
+    active = undefined
+    postMessage({ id, revision, status: 'invalid', items: [], nodes: 0 })
+  }
+}
 self.onmessage = ({ data: r }: { data: Request }) => {
   const { id, p, mode, plan } = r
+  if (r.action) {
+    if (!active || active.id !== id || active.revision !== r.revision) return
+    if (r.action === 'pause') {
+      active.paused = true
+      postMessage({ id, revision, paused: true })
+    } else if (active.paused) {
+      active.paused = false
+      advance(active)
+    }
+    return
+  }
+  active = undefined
   function send(result: Partial<Outcome>) {
     postMessage({ id, revision: r.revision, ...result })
   }
@@ -48,7 +82,11 @@ self.onmessage = ({ data: r }: { data: Request }) => {
         nodes: items.length,
         items: items.slice(r.page * 50, r.page * 50 + 50),
       })
-    } else send(solve(index, p, plan, (nodes) => send({ nodes })))
+    } else {
+      active = { id, revision, run: decisions(index, p, plan), paused: false }
+      const task = active
+      setTimeout(() => advance(task), 0)
+    }
   } catch {
     send({ status: 'invalid', items: [], nodes: 0 })
   }

@@ -54,3 +54,7 @@ Manuscript, cover sheet and checklist are publication nouns. Anonymous is an adj
 ## Stage 8 · Issue 9 · 2026-12-16
 
 Offline is the disconnected state. Review the recovery instruction if registration fails. Current catalog SHA-256 5A73CFAF22F536D97F0567F5987DE43B92511C6A5B9A2A27B81764A8CFC997A6. Catalog revision is the Stage 8 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.
+
+## Fill adjustment · 2026-12-16
+
+Resume is a verb for continuing a suspended fill. Issue 9 review pending. Current catalog SHA-256 CAE53E239D231FC14116BC47DEA1FD7F6CE33199D1763BBACE777BA4FC20EB14.

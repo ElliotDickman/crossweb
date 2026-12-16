@@ -135,7 +135,33 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
       alive = false
     }
   }, [file, encoding])
+  const [paused, setPaused] = useState(false)
+  const suspending = useRef(false)
+  function pause() {
+    if (!fill) {
+      stop()
+      report(t.stopped)
+      return
+    }
+    const id = job.current
+    suspending.current = true
+    worker.current?.postMessage({ id, revision: rev.current, action: 'pause' })
+    setTimeout(() => {
+      if (suspending.current && job.current === id) {
+        stop()
+        report(t.stopped)
+      }
+    }, 120)
+  }
+  function resume() {
+    setPaused(false)
+    setBusy(true)
+    report('')
+    worker.current?.postMessage({ id: job.current, revision: rev.current, action: 'resume' })
+  }
   function stop() {
+    suspending.current = false
+    setPaused(false)
     job.current++
     worker.current?.terminate()
     worker.current = null
@@ -146,6 +172,8 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
   }
   function run(chain?: Proposal) {
     if (!lib || mode === 'library' || (mode === 'find' && !entry)) return
+    setPaused(false)
+    suspending.current = false
     count(0)
     const id = ++job.current
     const w = (worker.current ??= new Worker(new URL('./search.worker.ts', import.meta.url), {
@@ -163,6 +191,14 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
     preview()
     w.onmessage = ({ data }) => {
       if (id !== job.current || data.id !== id || data.revision !== revision) return
+      if (data.paused) {
+        suspending.current = false
+        setPaused(true)
+        setBusy(false)
+        report(t.stopped)
+        return
+      }
+      if (suspending.current || data.nodes === undefined) return
       count(data.nodes)
       if (data.status) {
         setResult(data)
@@ -199,7 +235,7 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
     setPage(0)
   }, [mode, p, slot, key, lib, query, config, sort, supported, shorter])
   useLayoutEffect(() => {
-    if (busy) stop()
+    if (busy || paused) stop()
     else {
       job.current++
       setResult(undefined)
@@ -551,22 +587,14 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
               />
             </label>
           )}
+          {paused && <button onClick={resume}>{t.resume}</button>}
           {fill && !busy && <button onClick={() => run()}>{t.start}</button>}
           {busy && (
             <span>
               {t.running} · {nodes}
             </span>
           )}
-          {busy && (
-            <button
-              onClick={() => {
-                stop()
-                report(t.stopped)
-              }}
-            >
-              {t.stop}
-            </button>
-          )}
+          {busy && <button onClick={pause}>{t.stop}</button>}
           {result && (
             <>
               <p>

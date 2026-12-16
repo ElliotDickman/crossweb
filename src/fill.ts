@@ -95,14 +95,17 @@ export function fit(index: Index, p: Project, plan: Plan, supported: boolean, sh
   }
   return options
 }
-export function solve(
-  index: Index,
-  p: Project,
-  plan: Plan,
-  progress?: (nodes: number) => void,
-): Outcome {
-  const start = performance.now(),
-    fixed = protectedAt(p),
+export function solve(index: Index, p: Project, plan: Plan): Outcome {
+  const run = decisions(index, p, plan)
+  let step = run.next()
+  while (!step.done) step = run.next()
+  return step.value
+}
+// Yield only at safe decision boundaries. A suspended generator owns the full
+// stack, domains, partial solutions and deterministic tie-breaking state.
+export function* decisions(index: Index, p: Project, plan: Plan): Generator<number, Outcome> {
+  let start = performance.now()
+  const fixed = protectedAt(p),
     scope = new Set(plan.scope)
   const editable = (i: number) => scope.has(i) && !fixed.has(i) && !p.cells[i].block
   const original = baseTokens(p, plan)
@@ -157,13 +160,15 @@ export function solve(
     })
     result.status = 'complete'
   }
-  function search(tokens: string[]) {
+  function* search(tokens: string[]): Generator<number, void> {
     if (result.items.length >= plan.solutions || String(result.status) === 'timeout') return
     if (performance.now() - start >= plan.budget) {
       result.status = 'timeout'
       return
     }
-    if (++result.nodes % 100 === 0) progress?.(result.nodes)
+    const before = performance.now()
+    yield ++result.nodes
+    start += performance.now() - before
     const seen = new Set(used)
     const active: Entry[] = []
     for (const a of slots) {
@@ -249,11 +254,11 @@ export function solve(
       const signature = choice!.at.map((i) => next[i]).join('|')
       if (!tried.has(signature)) {
         tried.add(signature)
-        search(next)
+        yield* search(next)
       }
     }
   }
-  search(original)
+  yield* search(original)
   result.items.sort((a, b) => b.weakest - a.weakest || b.score - a.score)
   return result
 }

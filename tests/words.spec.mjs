@@ -134,3 +134,28 @@ test('theme position, entry lock and inventory navigation', async ({ page: p }) 
   await p.locator('.tools button').filter({ hasText: 'TEN' }).first().click()
   await expect(p.locator('[role=gridcell]').nth(6)).toBeFocused()
 })
+test('real worker pauses, resumes and invalidates on settings change', async ({ page: p }) => {
+  // Send the pause immediately behind the job to exercise even a tiny board.
+  await p.addInitScript(() => {
+    const Native = window.Worker
+    window.Worker = class extends Native {
+      postMessage(msg) {
+        super.postMessage(msg)
+        if (msg.mode === 'fill')
+          super.postMessage({ id: msg.id, revision: msg.revision, action: 'pause' })
+      }
+    }
+  })
+  await tiny(p)
+  await words(p, 'Fill grid')
+  await p.getByLabel('Allow repeats').check()
+  await p.getByText('Start', { exact: true }).click()
+  const resume = p.getByText('Resume', { exact: true })
+  await resume.click()
+  await expect(p.locator('.candidate').first()).toBeVisible()
+  await p.getByText('Start', { exact: true }).click()
+  await expect(resume).toBeVisible()
+  await p.getByLabel('Allow repeats').uncheck()
+  await expect(resume).toHaveCount(0)
+  await expect(p.locator('.candidate')).toHaveCount(0)
+})

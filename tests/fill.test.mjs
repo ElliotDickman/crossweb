@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { solve, fit } from '../src/fill.ts'
+import { decisions, solve, fit } from '../src/fill.ts'
 import { buildIndex, defaults, matches, parseList } from '../src/words.ts'
 import { create, edit } from '../src/model.ts'
 const make = (words) =>
@@ -103,9 +103,21 @@ test('crossing support is weaker than a proof', () => {
   })
   assert.equal(solve(index, impossible, plan).status, 'impossible')
 })
-test('direct crossings alone cannot certify a distinct completion',()=>{
- const index=make('AAA AAB ABB BBB BAA')
- const distinct={...plan,repeats:false}
- assert.equal(fit(index,p,distinct,true).length,5)
- assert.equal(solve(index,p,distinct).status,'impossible')
+test('direct crossings alone cannot certify a distinct completion', () => {
+  const index = make('AAA AAB ABB BBB BAA')
+  const distinct = { ...plan, repeats: false }
+  assert.equal(fit(index, p, distinct, true).length, 5)
+  assert.equal(solve(index, p, distinct).status, 'impossible')
+})
+test('resuming a decision stack preserves alternatives, scores and deterministic ordering', () => {
+  const index = make('AAA AAB ABB BBB BAA')
+  const opts = { ...plan, seed: 42 }
+  const expected = solve(index, p, opts)
+  const run = decisions(index, p, opts)
+  const first = run.next()
+  assert.equal(first.done, false)
+  for (let n = 0; n < 5; n++) assert.equal(run.next().done, false)
+  let step = run.next()
+  while (!step.done) step = run.next()
+  assert.deepEqual(step.value, expected)
 })
