@@ -172,6 +172,7 @@ export const t = {
   includeAuthor: 'Include author',
   grayscale: 'Gray scale',
   fileType: 'Contents',
+  offlineFailed: 'Cannot save the app for offline use. Connect to the network to open the editor.',
   app: 'Crossweb',
   grid: 'Grid',
   file: 'File',

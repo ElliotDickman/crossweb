@@ -16,9 +16,11 @@ P1 | Save, open, checkpoints, conflict | 1 | storage | locked | Gate 1 reload, q
 F2 | PUZ and CCXML input, losses and export | 2 | adapters | independent pair needed | manual Gate 2 and format table | B, X tiny PUZ with puzpy only
 W3 | Lists, search, fit, replace | 3 | index | CAT CAR CAN CAP | manual Gate 3 | B, full scale and extended imports open
 A4 | Guided, automatic, refill, analysis | 4 | solver | tiny, impossible | manual Gate 4 and brute force | B basic whole fill and Stop, I enumeration and region
-Q5 | Quality, themes, rebuses, inventory | 5 | analysis | sunday, rebus | manual Gate 5 | B basic theme placement, I 21×21 and rebus, full benchmark open
+Q5 | Quality, themes, rebuses, inventory | 5 | analysis | sunday, rebus | manual Gate 5 | B basic theme placement, I 21×21, opposite corners, three alternatives and rebus, full benchmark open
 K6 | Clues, bank, styles, proof | 6 | clues | split, styles | manual Gate 6 | B links, color, proof, I bulk editing, expanded styling open
 P7 | Layout, profiles and packages | 7 | PDF | sunday | manual Gate 7 and profile table | B preview and download, X sample extraction only, publisher checks open
-M8 | Offline, accessibility, performance, parity | 8 | integration | all | manual release matrix and manual audit | –
+M8 | Offline, accessibility, performance, parity | 8 | integration | all | manual release matrix and manual audit | B three engines and offline, manual release gates open
+
+See docs/release.md for the manual matrix and timing probe. See docs/formats.md for external checks.
 
 Original drafts in fixtures/grids.mjs and expected.json were written for this repository. No third-party data or fonts bundled. Coordinates are zero-based row-major. Extras describe setup, including the deliberately impossible list. External puzzle files, expected values and screenshots remain unavailable. Keep permission records and private comparisons in ignored private/. CCW and compiled lists are gaps. No parity claim.

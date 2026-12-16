@@ -50,3 +50,7 @@ Link is a verb for associating two entries. Private highlight and exception are 
 ## Stage 7 · Issue 9 · 2026-12-16
 
 Manuscript, cover sheet and checklist are publication nouns. Anonymous is an adjective for excluding designated identity fields. Review all PDF labels and unsupported glyph messages. Catalog revision is the Stage 7 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.
+
+## Stage 8 · Issue 9 · 2026-12-16
+
+Offline is the disconnected state. Review the recovery instruction if registration fails. Current catalog SHA-256 5A73CFAF22F536D97F0567F5987DE43B92511C6A5B9A2A27B81764A8CFC997A6. Catalog revision is the Stage 8 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.

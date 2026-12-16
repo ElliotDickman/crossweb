@@ -7,8 +7,16 @@ export default defineConfig({
     use: { browserName },
   })),
   use: { baseURL: 'http://127.0.0.1:5187' },
-  webServer: {
-    command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5187 --strictPort',
-    url: 'http://127.0.0.1:5187',
-  },
+  workers: 3,
+  webServer: [
+    {
+      command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5187 --strictPort',
+      url: 'http://127.0.0.1:5187',
+    },
+    {
+      command:
+        'node node_modules/vite/bin/vite.js build && node scripts/offline.mjs && node node_modules/vite/bin/vite.js preview --host 127.0.0.1 --port 5188 --strictPort',
+      url: 'http://127.0.0.1:5188',
+    },
+  ],
 })

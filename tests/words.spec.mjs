@@ -37,7 +37,11 @@ test('search scores, exclusions, preview and discard', async ({ page: p }) => {
   const cat = rows.filter({ hasText: 'CAT' })
   await cat.focus()
   await expect(p.locator('.preview')).toHaveCount(3)
-  await p.keyboard.press('Escape')
+  await p.emulateMedia({ media: 'print' })
+  await expect(p.locator('.onScreen').first()).toBeHidden()
+  await p.emulateMedia({ media: 'screen' })
+  // Switching to print media hides the pane and can move browser focus.
+  await cat.press('Escape')
   await expect(p.locator('.preview')).toHaveCount(0)
   await expect(p.locator('header').getByText('Undo').first()).toBeDisabled()
   await words(p, 'Find fits')

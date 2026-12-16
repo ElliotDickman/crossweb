@@ -1,4 +1,12 @@
-# Stage 7 handoff
+# Stage 8 handoff
+
+Read AGENTS.md and CROSSWORD-PLAN.md. See docs/release.md, coverage.md and formats.md. The editor builds and runs. Local commits are implementation milestones. Release approval is open.
+
+The isolated install under private/integration passed npm ci, typecheck, catalog lint, production build and all 66 Playwright checks (22 per engine, 39.6 seconds). The current unit suite has 26 passing tests including the added synthetic two-corner test. Repeat the clean check outside a running Windows dev server because it can hold esbuild open. The WebKit drag race was reproduced by releasing the pointer immediately after a four-cell preview. tests/gate.spec.mjs now checks the same four cells after release. Production offline tests reopen the puzzle and exercise both workers.
+
+The next unpassed external check is F2 with independent Compiler XML and expected screenshots. Limit adapter work to src/xml.ts, src/exchange.ts, tests and the evidence table unless a verified mismatch requires a model change. For local work prioritize W3 list scale and A4 resumable search. Reproduce with the six-row sample, interrupt an automatic job, and require a restart from a saved decision point to match uninterrupted enumeration. Today Stop discards the worker. Review the prior-stage limitations below before claiming a gate. Do not push.
+
+## Historical Stage 7 handoff
 
 Export → PDF renders a selected document in a worker with vector grid lines and subset Noto Sans. Use the generic cover and checklist. The NYT controls stay disabled because both official URLs were inaccessible. All category-specific requirements are unknown. Set CROSSWEB_PROOF=1 when running npm test, then run python tests/inspect_pdf.py with PyMuPDF to check the six private/pdf samples. Tested page bounds, missing glyph, fixed-size overflow, accent extraction and absence of fixture identity and answer markers. Open P7 checks include exact style ranges within a word, approved raster comparisons, collision proof, on-paper size, publisher mappings, ZIP, page ranges, per-project presets and Preview on Mac. Next M8, cache the production shell and run integration.
 

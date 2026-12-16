@@ -28,3 +28,9 @@ Read AGENTS.md and CROSSWORD-PLAN.md, then docs/handoff.md and docs/coverage.md.
 - Export → PDF produces a selected document and a separate optional checklist. Choose Preview PDF before downloading. Set cell size to zero for automatic fitting. Anonymous mode excludes author and contact fields. Check author-supplied titles, clues, comments, filenames and instructions for identifying information yourself. No submissions are sent.
 
 The PDF worker uses pdf-lib and @pdf-lib/fontkit (MIT) to measure, draw and embed selectable text. @fontsource/noto-sans supplies four Latin WOFF faces (SIL Open Font License 1.1, see public/fonts/OFL.txt). Unsupported glyphs block output. The [NYT guidelines](https://www.nytimes.com/article/submit-crossword-puzzles-the-new-york-times.html) and [portal](https://www.nytimes.com/puzzles/submissions/crossword) could not be verified on 2026-12-16. The named profile is disabled.
+
+## Offline checks
+
+The production build generates a versioned service worker. Serve dist at the origin root over HTTPS or localhost. After the first successful load, the shell, worker code and PDF fonts are available offline. Browser storage is still subject to eviction. A new worker waits for prior tabs to close before replacing the cached shell. The development server does not register it.
+
+See [release evidence](docs/release.md), [coverage](docs/coverage.md) and [known limitations](docs/handoff.md). After building, run `node tests/bench.mjs` for the synthetic timing probe.

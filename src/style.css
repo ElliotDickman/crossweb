@@ -574,3 +574,18 @@ button.active.down:focus {
     width: 100%;
   }
 }
+.onScreen,
+.onPaper {
+  font-weight: inherit;
+}
+.onPaper {
+  display: none;
+}
+@media print {
+  .onScreen {
+    display: none;
+  }
+  .onPaper {
+    display: inline;
+  }
+}

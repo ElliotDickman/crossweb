@@ -126,7 +126,13 @@ function App() {
     [side, setSide] = useState(290),
     [size, setSize] = useState(32)
   const [tool, setTool] = useState(false),
-    [stroke, setStroke] = useState<{ indices: number[]; block: boolean }>()
+    [stroke, renderStroke] = useState<{ indices: number[]; block: boolean }>()
+  // Pointer events can arrive before React paints the previous move.
+  const currentStroke = useRef<typeof stroke>(undefined)
+  function setStroke(value: typeof stroke) {
+    currentStroke.current = value
+    renderStroke(value)
+  }
   const preview = new Set(stroke?.indices.flatMap((j) => partners(p, j)))
   const [menu, setMenu] = useState<Command>(),
     [dialog, setDialog] = useState<Command>()
@@ -262,11 +268,12 @@ function App() {
         ),
     )
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!stroke) return
     const done = () => {
+      const final = currentStroke.current
       setStroke(undefined)
-      paint(stroke.indices, stroke.block)
+      if (final) paint(final.indices, final.block)
     }
     const cancel = () => setStroke(undefined)
     window.addEventListener('pointerup', done)
@@ -1426,8 +1433,9 @@ function App() {
                           )
                       }}
                       onPointerEnter={(ev) => {
-                        if (stroke && !stroke.indices.includes(j))
-                          setStroke({ ...stroke, indices: [...stroke.indices, j] })
+                        const activeStroke = currentStroke.current
+                        if (activeStroke && !activeStroke.indices.includes(j))
+                          setStroke({ ...activeStroke, indices: [...activeStroke.indices, j] })
                         else if (!tool && ev.buttons === 1 && editing) go(j, dir, true)
                       }}
                       onClick={(ev) => {
@@ -1445,7 +1453,14 @@ function App() {
                                 fontSize: Math.min(0.59, 1.22 / Math.max(1, v.length)) + 'em',
                               }}
                             >
-                              {v}
+                              {v !== (c.display || c.token) ? (
+                                <>
+                                  <b className="onScreen">{v}</b>
+                                  <b className="onPaper">{c.display || c.token}</b>
+                                </>
+                              ) : (
+                                v
+                              )}
                             </span>
                           )}
                         </>
@@ -1617,3 +1632,8 @@ function App() {
 }
 document.title = t.app
 createRoot(document.getElementById('root')!).render(<App />)
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    window.alert(t.offlineFailed)
+  })
+}
