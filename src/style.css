@@ -324,6 +324,16 @@ form {
 form button {
   white-space: normal;
 }
+.cloud-row {
+  display: flex;
+  justify-content: space-between;
+  border-top: 1px solid var(--line);
+}
+.cloud-row button:first-child {
+  text-align: left;
+  overflow-wrap: anywhere;
+  flex: 1;
+}
 h2 {
   font-size: 16px;
   margin: 0 0 8px;

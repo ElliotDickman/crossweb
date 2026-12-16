@@ -1,5 +1,9 @@
 # Issue 9 review
 
+## Online puzzles · 2026-12-16
+
+Reviewed Sign in with Google, Online puzzles, save and copy actions, the removal warning and messages for offline and conflicting changes. Titles and account addresses are user content. Manual Issue 9 and VoiceOver checks remain open. Catalog SHA-256 B280852CD4686EC4144166EDE6F0A160D237B95968F90A1AD25526308CDB04AC.
+
 ## Email account · 2026-12-16
 
 Reviewed Account, Create account, Sign in, Sign out, email code and failure labels. Provider errors stay outside the interface. The account dialog explains local puzzle storage. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 2AA3FCBB7E77DC4AB3CF1AB781D4B229A511F8A23FBB551DEB17440223E289A5.

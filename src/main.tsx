@@ -1,5 +1,7 @@
 import { useGridTouch } from './gridTouch'
 import { Account } from './Account'
+import { Online } from './Online'
+import { useOnline } from './cloud'
 import { watchViewport, revealCursor } from './viewport'
 import { Publish } from './Publish'
 import { Clues, Rich } from './Clues'
@@ -175,6 +177,7 @@ function App() {
     [dialog, setDialog] = useState<Command>()
   const [rows, setRows] = useState<Saved[]>([]),
     [preset, setPreset] = useState('15')
+  const cloud = useOnline(ws.id, ws.revision, p, ws.status === 'saved', dialog === 'account')
   const [message, setMessage] = useState<Command>(),
     [conflict, setConflict] = useState<number>()
   const [pending, setPending] = useState<Project>()
@@ -186,6 +189,14 @@ function App() {
   const focusGrid = useRef(true),
     anchor = useRef(0)
   const loading = ws.status === 'loading'
+  useEffect(() => {
+    if (
+      !loading &&
+      import.meta.env.VITE_NEON_AUTH_URL &&
+      new URLSearchParams(location.search).has('neon_auth_session_verifier')
+    )
+      setDialog('account')
+  }, [loading])
   const entryName = (a: Entry) =>
     [p.cells[a.at[0]].label || grid.numbers.get(a.at[0]), t[a.dir]].join(' ')
   const pattern = (a: Entry) => a.answer.map((v) => (v.length > 1 ? '[' + v + ']' : v || '·')).join('')
@@ -381,7 +392,7 @@ function App() {
       'patternSave',
       'patterns',
       'export',
-      ...(import.meta.env.VITE_NEON_AUTH_URL ? ['account' as const] : []),
+      ...(import.meta.env.VITE_NEON_AUTH_URL ? ['account' as const, 'online' as const] : []),
     ],
     edit: [
       'undo',
@@ -438,6 +449,7 @@ function App() {
   }
   const readOnly: Command[] = [
     'account',
+    'online',
     'new',
     'open',
     'recent',
@@ -493,6 +505,10 @@ function App() {
     setMessage(undefined)
     setConflict(undefined)
     switch (k) {
+      case 'online':
+        ws.ensureSaved()
+        setDialog(k)
+        break
       case 'undo':
       case 'redo':
         ws.travel(k === 'undo')
@@ -725,14 +741,14 @@ function App() {
     ev.preventDefault()
   }
 
-  function openProject(next: Project, row?: Saved, source?: File) {
+  function openProject(next: Project, row?: Saved, source?: File, localId?: string) {
     if (new Blob([JSON.stringify(next)]).size > limit) {
       close()
       setMessage('large')
       return
     }
     if (ws.dirty && dialog !== 'saveCopy' && !window.confirm(t.warning)) return
-    ws.open(next, row, false, source)
+    ws.open(next, row, false, source, localId)
     reset()
     setMessage(undefined)
     setConflict(undefined)
@@ -1363,7 +1379,9 @@ function App() {
           )
         })}
         <strong>{name(p)}</strong>
-        <span role="status">{t[ws.status]}</span>
+        <span role="status" title={cloud.error || undefined}>
+          {(ws.status === 'saved' && cloud.status) || t[ws.status]}
+        </span>
       </nav>
       <header
         onPointerDown={(ev) => {
@@ -1746,7 +1764,10 @@ function App() {
       </div>
       <footer
         className={
-          message || conflict !== undefined || (ws.dirty && ws.status !== 'saving')
+          message ||
+          conflict !== undefined ||
+          (ws.dirty && ws.status !== 'saving') ||
+          (cloud.link && cloud.error)
             ? 'notice'
             : undefined
         }
@@ -1772,7 +1793,7 @@ function App() {
             ? t[message]
             : ws.dirty && ws.status !== 'saving'
               ? t[ws.status]
-              : coord(i, w) + ' · ' + t[dir]}
+              : (cloud.link && cloud.error) || coord(i, w) + ' · ' + t[dir]}
         </span>
         {conflict !== undefined && <button onClick={() => go(conflict)}>{t.go}</button>}
         {ws.dirty && ws.status !== 'saving' && commandButton('download')}
@@ -1799,7 +1820,16 @@ function App() {
       )}
       <dialog ref={modal} aria-labelledby="heading" onCancel={close}>
         {dialog === 'account' ? (
-          <Account close={close} />
+          <Account close={close} dirty={ws.dirty} />
+        ) : dialog === 'online' ? (
+          <Online
+            close={close}
+            account={() => setDialog('account')}
+            cloud={cloud}
+            title={name(p)}
+            saved={ws.status === 'saved'}
+            open={(project, id) => openProject(project, undefined, undefined, id)}
+          />
         ) : (
           dialog && (
             <form key={dialog} onSubmit={submit}>

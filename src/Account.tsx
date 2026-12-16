@@ -3,7 +3,7 @@ import { t } from './text'
 
 type Action = 'signUp' | 'signIn' | 'verify' | 'signOut'
 
-export function Account({ close }: { close: () => void }) {
+export function Account({ close, dirty }: { close: () => void; dirty: boolean }) {
   const [action, setAction] = useState<Action>('signIn')
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(true)
@@ -75,9 +75,30 @@ export function Account({ close }: { close: () => void }) {
   }
 
   const credentials = action === 'signIn' || action === 'signUp'
+  async function google() {
+    setBusy(true)
+    setError('')
+    try {
+      const { auth } = await import('./auth')
+      const result = await auth.signIn.social({
+        provider: 'google',
+        callbackURL: window.location.origin,
+      })
+      if (result.error) throw result.error
+    } catch {
+      setError(t.accountFailed)
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <form onSubmit={submit} aria-busy={busy}>
       <h2 id="heading">{t.account}</h2>
+      {credentials && (import.meta.env.DEV || import.meta.env.VITE_GOOGLE_SIGN_IN === 'true') && (
+        <button type="button" disabled={busy || dirty} onClick={google}>
+          {t.google}
+        </button>
+      )}
       {credentials ? (
         <>
           {action === 'signUp' && (

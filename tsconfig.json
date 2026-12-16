@@ -11,5 +11,5 @@
     "allowImportingTsExtensions": true,
     "lib": ["ES2023", "DOM", "DOM.Iterable"]
   },
-  "include": ["src"]
+  "include": ["src", "api", "vite.config.ts"]
 }

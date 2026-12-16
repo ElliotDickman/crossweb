@@ -30,7 +30,7 @@ Work on the assigned stage. Keep each change small enough to test in isolation. 
 
 ## Engineering
 
-- Default to a static, local-first TypeScript app with Vite, React, IndexedDB, a Web Worker and a PDF library. Respect an existing stack if it meets the same requirements. No server is needed for core workflows. Keep puzzles, lists and contact data on the device.
+- Default to a static, local-first TypeScript app with Vite, React, IndexedDB, a Web Worker and a PDF library. Respect an existing stack if it meets the same requirements. No server is needed for core workflows. Keep lists and contact data on the device. Only sync puzzles after the author opts in. Verify identity and scope every cloud operation to the owner. Check revisions before updates and removal.
 - Use plain data and pure functions for puzzle rules. Derive numbering, entries, crossings, scores and warnings. Keep selection, previews and search state outside the saved puzzle. Keep format-specific code at the edges.
 - Route edits through the same validated transaction path. Reject the entire edit on a lock conflict. One user action equals one undo step. Preserve displaced clues. Never apply stale search results.
 - Prefer direct functions, native controls, CSS and explicit types. Avoid speculative abstractions, global event buses, plug-in systems, generic repositories and duplicate state. Add a dependency only for a concrete need. Record its purpose and license. Profile before optimizing.

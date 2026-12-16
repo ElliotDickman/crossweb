@@ -28,8 +28,12 @@ export function useWorkspace() {
       },
     )
   }
-  function open(p: Project, row?: Saved, initial = false, source?: File) {
-    session.current = { id: row?.id ?? crypto.randomUUID(), revision: row?.revision ?? 0, failed: false }
+  function open(p: Project, row?: Saved, initial = false, source?: File, localId?: string) {
+    session.current = {
+      id: row?.id ?? localId ?? crypto.randomUUID(),
+      revision: row?.revision ?? 0,
+      failed: false,
+    }
     undo.current = []
     redo.current = []
     if (initial) {
@@ -72,11 +76,15 @@ export function useWorkspace() {
     project,
     status,
     open,
+    ensureSaved: () => {
+      if (status === 'unsaved') persist(project)
+    },
     commit,
     travel,
     canUndo: !!undo.current.length,
     canRedo: !!redo.current.length,
     dirty,
     id: session.current.id,
+    revision: session.current.revision,
   }
 }

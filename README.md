@@ -13,13 +13,21 @@ Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address 
 - Use Grid to lock a cell, the current entry or the layout. Multiple lock sources can protect one cell. Use Clues to edit the active clue or retrieve text from a previous span.
 - File → Save a copy creates a named local project. File → Download project saves portable JSON with the `.crossweb` extension. Use File → Open to load it into a separate project. Browser storage can be cleared. Keep a downloaded copy outside the browser.
 
-## Optional email account
+## Optional account and online puzzles
 
-Use File → Account → Create account to register with a name, email address and password. Return to Account to sign in, see the current email address or sign out. Puzzles stay local.
+Use File → Account to register with email or sign in. Signing in leaves existing puzzles local. File → Online puzzles → Save online links only the active project to your account. The online copy includes the puzzle, author, notes and clues. Imported source files, local history, lists, clue bank and publication contacts stay on the device. Signing out leaves local copies available in that browser.
+
+Select an online puzzle to open it as a new linked local project. Rename it with File → Project details. Wait for Saved online before switching devices. The active linked project saves after 1.5 seconds of idle time and retries on reconnect. If you switch projects with changes pending, reopen the local project to resume. Save a new online copy to keep conflicting edits, or open the latest online version. Remove deletes only the online copy. Online projects have a 4 MiB limit. Download project still supports the local 8 MiB limit.
+
+### Deployment
 
 Set `VITE_NEON_AUTH_URL` to the branch's public Auth Base URL and restart Vite or rebuild. Without it the Account command is hidden. After the Neon CLI pulls settings, add `VITE_NEON_AUTH_URL=${NEON_AUTH_BASE_URL}` to the ignored `.env.local`. Register the deployed application origin in Neon's trusted domains. Keep all database credentials out of browser variables.
 
 The account dialog loads `@neon/auth` on demand. The Neon CLI reads `neon.ts` via `@neon/config` (both packages Apache-2.0). Better Auth declarations require `@types/node` (MIT). The optional server-only Bun SQLite type is marked unavailable to the browser.
+
+Deploy the repository on Vercel with the Node function in `api/puzzles.ts`. A static copy of dist alone supports local editing. Set server variables `DATABASE_URL` and `NEON_AUTH_BASE_URL` for the same Neon branch. The API uses `NEON_AUTH_JWKS_URL` if present or the branch's standard JWKS endpoint. Run `db/puzzles.sql` once on a fresh branch with managed Auth enabled. The server uses `jose` to verify signed tokens and `@neondatabase/serverless` to query Postgres (both MIT). The Vite development server runs the same handler. Use a separate branch for untrusted previews.
+
+For Google, use Neon shared credentials only in development. In Google Cloud create a Web application OAuth client, add the permanent app origin and register the exact Google callback shown in Neon Auth. Configure that client ID and secret in Neon’s Google provider. Set `VITE_GOOGLE_SIGN_IN=true` in Vercel and rebuild once the custom client is ready. Keep the Google secret in Neon. Test the full return to the app on the deployed domain. See [Neon OAuth setup](https://neon.com/docs/auth/guides/setup-oauth).
 
 ## Check
 

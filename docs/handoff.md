@@ -1,6 +1,10 @@
 # Stage 8 handoff
 
-The optional email account uses managed Neon Auth on main. See README for local and Vercel configuration. An authorized live localhost Chromium run created one generated example.com test account, matched the user ID presence, name and email via getSession, reloaded, signed out, signed in and signed out again. No mailbox verification was required. The user record remains. Routine Playwright runs use a local mock endpoint. Confirm the Vercel origin and public Auth URL before testing production. No puzzle upload, account-specific storage or access controls for local projects exist. Signing out leaves local data in the browser.
+Cloud integration passed typecheck, catalog lint, production build, 27 unit tests and 99 Playwright checks (53.9 seconds). The two database connection strings were absent from the built JavaScript.
+
+See README for local and Vercel settings. Neon main has managed Auth and the private table from db/puzzles.sql. The live localhost Chromium checks used one test account for email registration and two more for cloud isolation. The generated accounts remain signed out. Email verification was off. The cloud test saved, edited, reopened and removed its test puzzle. The second account could neither list nor access it. A stale update returned 409. Routine Playwright runs mock sign-in and storage. The live Google flow reached Google with the shared client. Consent and production callbacks remain open. Vercel project access returned 403. No deployment was made.
+
+The active linked puzzle resumes pending saves after reconnect or local reopen. No background queue runs for closed projects. Local IndexedDB data remains accessible across sign-outs. API checks use the signed Neon subject and expected account, and all writes to existing rows compare revisions. An issued token can remain valid until expiry after sign-out. Verify deployed API routing, trusted origins, Google credentials, mobile browser session persistence and cross-device recovery before release.
 
 Read AGENTS.md and CROSSWORD-PLAN.md. See docs/release.md, coverage.md and formats.md. The editor builds and runs. Local commits are implementation milestones. Release approval is open.
 
