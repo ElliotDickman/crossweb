@@ -1,3 +1,4 @@
+import { Construction } from './Construction'
 import { WordPane, modes, type Mode } from './WordPane'
 import type { Proposal } from './fill'
 import { createRoot } from 'react-dom/client'
@@ -76,7 +77,7 @@ const coord = (i: number, w: number) => t.position(Math.floor(i / w) + 1, (i % w
 const formText = (data: FormData, k: string) => String(data.get(k) ?? '')
 const sizes = ['15', '21', 'custom']
 function App() {
-  const [mode, setMode] = useState<Mode>()
+  const [mode, setMode] = useState<Mode | 'themes' | 'inventory'>()
   const [suggestion, suggest] = useState<Proposal>()
   function leave() {
     setMode(undefined)
@@ -354,7 +355,7 @@ function App() {
       'removeCol',
       'checks',
     ],
-    words: [...modes, 'words', 'next', 'previous', 'switch', 'entries'],
+    words: [...modes, 'themes', 'inventory', 'words', 'next', 'previous', 'switch', 'entries'],
     clues: ['clues', 'editClue', 'lost'],
     view: [
       'editor',
@@ -404,10 +405,11 @@ function App() {
   }
   function command(k: Command) {
     if (disabled(k)) return
-    if (modes.some((m) => m === k)) {
+    if (k === 'themes' || k === 'inventory' || modes.some((m) => m === k)) {
       close()
       setPane(true)
-      setMode(k as Mode)
+      suggest(undefined)
+      setMode(k as Mode | 'themes' | 'inventory')
       focusGrid.current = false
       return
     }
@@ -1438,7 +1440,25 @@ function App() {
                 {commandButton('words')}
                 {commandButton('clues')}
               </header>
-              {mode ? (
+              {mode === 'themes' || mode === 'inventory' ? (
+                <Construction
+                  p={p}
+                  id={ws.id}
+                  slot={slot ?? -1}
+                  mode={mode}
+                  entryName={entryName}
+                  go={(a) => {
+                    leave()
+                    go(a.at[0], a.dir)
+                  }}
+                  apply={(fn) => {
+                    leave()
+                    change(fn)
+                  }}
+                  preview={suggest}
+                  leave={leave}
+                />
+              ) : mode ? (
                 <WordPane
                   mode={mode}
                   p={p}

@@ -1,4 +1,8 @@
-# Stage 4 handoff
+# Stage 5 handoff
+
+Words → Theme entries places ordered phrases in the selected direction. Enter the optional half-turn partner on the same row of the tray. Use H[EA]RT for a four-cell theme. Focus an arrangement to preview, activate it to write and lock. Tray metadata is local to a project ID. Words → Entry list provides statistics. Fill settings store a named configuration locally. Scores by length accepts 3=70,4=80. Excluded and required tags are hard filters. Advanced library-wide testing, automatic token discovery, seeded continuous search and the full two-corner comparison remain open. Next K6, implement linked clues, proof and styles, with split and undo tests.
+
+## Historical Stage 4 handoff
 
 Words → Fill grid, select Allow repeats, then Start on a blank 3×3. Focus a solution for preview and Enter to commit. Fill selection releases eligible selected cells. Find fits → Fill grid tests an explicit chain from a candidate. Search is scoped to enabled lists and filters. Worker jobs have revision and job checks and Stop terminates the worker. Tests compare 3×3 solutions with exhaustive enumeration. Open A4 checks include saved decision point resume, continuous background analysis and evidence for forced entries. Next Q5, theme arrangements and inventory with a 21×21 fixture.
 

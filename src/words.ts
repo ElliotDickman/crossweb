@@ -76,6 +76,9 @@ export type Filter = {
   suffix: string
   contains: string
   anagram: string
+  byLength?: string
+  requiredTag?: string
+  omitTag?: string
   exclude: string
 }
 export const defaults: Filter = {
@@ -86,6 +89,9 @@ export const defaults: Filter = {
   suffix: '',
   contains: '',
   anagram: '',
+  byLength: '',
+  requiredTag: '',
+  omitTag: '',
   exclude: '',
 }
 const sorted = (s: string) => normalize(s).split('').sort().join('')
@@ -107,6 +113,13 @@ export function matches(index: Index, pattern: string, f = defaults) {
     prefix = normalize(f.prefix),
     suffix = normalize(f.suffix),
     contains = normalize(f.contains)
+  const thresholds = new Map<number, number>()
+  for (const pair of f.byLength?.split(',') ?? []) {
+    if (!pair) continue
+    if (!/^\d{1,2}=\d{1,3}$/.test(pair)) throw RangeError()
+    const [size, minimum] = pair.split('=').map(Number)
+    thresholds.set(size, minimum)
+  }
   const blocked = new Set(f.exclude.split(/[,\n]/).map(normalize))
   function accepts(p: string, c: string) {
     return p === '?' || p === c || (p[0] === '[' && (p[1] === '!' || p[1] === '^') !== p.includes(c))
@@ -134,7 +147,9 @@ export function matches(index: Index, pattern: string, f = defaults) {
   return (ids ? ids.map((i) => index.rows[i]) : index.rows).filter((r) => {
     const k = r.key
     return (
-      r.score >= f.score &&
+      r.score >= Math.max(f.score, thresholds.get(k.length) ?? 0) &&
+      (!f.requiredTag || r.tags.split(/[, ]/).includes(f.requiredTag)) &&
+      (!f.omitTag || !r.tags.split(/[, ]/).includes(f.omitTag)) &&
       k.length >= f.min &&
       k.length <= f.max &&
       !blocked.has(k) &&

@@ -38,3 +38,7 @@ Score is a noun for ranking a word. Exclude and include are verbs for list eligi
 ## Stage 4 · Issue 9 · 2026-12-16
 
 Fill is a verb for placing answers. A time limit is a search budget. Keep the timeout distinct from no fill and test the status for a partial region. Catalog revision is the Stage 4 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.
+
+## Stage 5 · Issue 9 · 2026-12-16
+
+Theme entry and partner are crossword nouns. Distinguish fixed position from lock. Check abbreviated score syntax and counts. Catalog revision is the Stage 5 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.

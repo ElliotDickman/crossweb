@@ -471,16 +471,27 @@ export function WordPane({ mode, p, slot, selection, preview, apply, leave }: Pr
                 {t[k]}
                 <input
                   type="number"
-                  value={filter[k]}
+                  value={filter[k] ?? ''}
                   onChange={(e) => setConfig({ ...config, filter: { ...filter, [k]: +e.target.value } })}
                 />
               </label>
             ))}
-            {(['prefix', 'suffix', 'contains', 'anagram', 'exclude'] as const).map((k) => (
+            {(
+              [
+                'prefix',
+                'suffix',
+                'contains',
+                'anagram',
+                'exclude',
+                'byLength',
+                'requiredTag',
+                'omitTag',
+              ] as const
+            ).map((k) => (
               <label key={k}>
                 {t[k]}
                 <input
-                  value={filter[k]}
+                  value={filter[k] ?? ''}
                   onChange={(e) => setConfig({ ...config, filter: { ...filter, [k]: e.target.value } })}
                 />
               </label>
