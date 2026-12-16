@@ -1,3 +1,4 @@
+import { Publish } from './Publish'
 import { Clues, Rich } from './Clues'
 import { references } from './proof'
 import { Construction } from './Construction'
@@ -79,6 +80,7 @@ const coord = (i: number, w: number) => t.position(Math.floor(i / w) + 1, (i % w
 const formText = (data: FormData, k: string) => String(data.get(k) ?? '')
 const sizes = ['15', '21', 'custom']
 function App() {
+  const [publishing, publishPDF] = useState(false)
   const [mode, setMode] = useState<Mode | 'themes' | 'inventory' | 'proof' | 'workshop'>()
   const [suggestion, suggest] = useState<Proposal>()
   function leave() {
@@ -372,7 +374,7 @@ function App() {
       'keys',
       'exit',
     ],
-    export: ['download', 'puz', 'xml'],
+    export: ['download', 'puz', 'xml', 'pdf'],
   }
   const readOnly: Command[] = [
     'new',
@@ -384,6 +386,7 @@ function App() {
     'patterns',
     'export',
     'puz',
+    'pdf',
     'xml',
     'source',
     'checks',
@@ -445,6 +448,9 @@ function App() {
         break
       case 'open':
         picker.current?.click()
+        break
+      case 'pdf':
+        publishPDF(true)
         break
       case 'source':
         savedRows()
@@ -1583,6 +1589,15 @@ function App() {
           if (f) void importProject(f)
         }}
       />
+      {publishing && (
+        <Publish
+          p={p}
+          close={() => {
+            publishPDF(false)
+            focus()
+          }}
+        />
+      )}
       <dialog ref={modal} aria-labelledby="heading" onCancel={close}>
         {dialog && (
           <form key={dialog} onSubmit={submit}>

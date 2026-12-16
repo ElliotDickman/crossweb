@@ -1,0 +1,15 @@
+import { test, expect } from '@playwright/test'
+test('anonymous PDF worker and download', async ({ page: p }) => {
+  await p.goto('/')
+  await expect(p.getByRole('gridcell')).toHaveCount(225)
+  await p.locator('nav').getByText('Export').click()
+  await p.locator('.menu').getByText('PDF').click()
+  await expect(p.getByLabel('Anonymous')).toBeChecked()
+  await p.getByText('Preview PDF').click()
+  await expect(p.locator('iframe')).toHaveAttribute('src', /^blob:/)
+  const event = p.waitForEvent('download')
+  await p.getByText('Download PDF').click()
+  expect((await event).suggestedFilename()).toBe('crossword.pdf')
+  await p.getByText('Close', { exact: true }).click()
+  await expect(p.getByRole('gridcell').first()).toBeFocused()
+})

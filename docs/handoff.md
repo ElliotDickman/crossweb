@@ -1,4 +1,8 @@
-# Stage 6 handoff
+# Stage 7 handoff
+
+Export → PDF renders a selected document in a worker with vector grid lines and subset Noto Sans. Use the generic cover and checklist. The NYT controls stay disabled because both official URLs were inaccessible. All category-specific requirements are unknown. Set CROSSWEB_PROOF=1 when running npm test, then run python tests/inspect_pdf.py with PyMuPDF to check the six private/pdf samples. Tested page bounds, missing glyph, fixed-size overflow, accent extraction and absence of fixture identity and answer markers. Open P7 checks include exact style ranges within a word, approved raster comparisons, collision proof, on-paper size, publisher mappings, ZIP, page ranges, per-project presets and Preview on Mac. Next M8, cache the production shell and run integration.
+
+## Historical Stage 6 handoff
 
 Clues → Write clues edits the current record and linked IDs. Save before navigating. Select a range for bold or italic. Plain text edits reset ranges. Use the clue bank for local JSON import/export. Paste table rows as 1A, Tab, clue. Unmatched rows block application. Bulk edits archive prior records. Check puzzle groups warnings by type. Private notes and exceptions stay in the native file. Cell style adds ink, number color and outline. Open K6 checks include full rich text, preset inheritance, grouping by severity, word-list warnings, and style proof on a real printer. Next P7, use deterministic PDF rendering and check anonymous and blank outputs by extraction.
 

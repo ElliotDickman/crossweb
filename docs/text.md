@@ -46,3 +46,7 @@ Theme entry and partner are crossword nouns. Distinguish fixed position from loc
 ## Stage 6 · Issue 9 · 2026-12-16
 
 Link is a verb for associating two entries. Private highlight and exception are review nouns. Check proof groups, link names and messages for incomplete clues. Catalog revision is the Stage 6 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.
+
+## Stage 7 · Issue 9 · 2026-12-16
+
+Manuscript, cover sheet and checklist are publication nouns. Anonymous is an adjective for excluding designated identity fields. Review all PDF labels and unsupported glyph messages. Catalog revision is the Stage 7 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.
