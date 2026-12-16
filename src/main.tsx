@@ -1,4 +1,5 @@
 import { useGridTouch } from './gridTouch'
+import { Account } from './Account'
 import { watchViewport, revealCursor } from './viewport'
 import { Publish } from './Publish'
 import { Clues, Rich } from './Clues'
@@ -380,6 +381,7 @@ function App() {
       'patternSave',
       'patterns',
       'export',
+      ...(import.meta.env.VITE_NEON_AUTH_URL ? ['account' as const] : []),
     ],
     edit: [
       'undo',
@@ -435,6 +437,7 @@ function App() {
     export: ['download', 'puz', 'xml', 'pdf'],
   }
   const readOnly: Command[] = [
+    'account',
     'new',
     'open',
     'recent',
@@ -1795,17 +1798,21 @@ function App() {
         />
       )}
       <dialog ref={modal} aria-labelledby="heading" onCancel={close}>
-        {dialog && (
-          <form key={dialog} onSubmit={submit}>
-            <h2 id="heading">{t[dialog]}</h2>
-            {contents(dialog)}
-            <footer>
-              <button type="button" onClick={close}>
-                {dismiss ? t.close : t.cancel}
-              </button>
-              {!dismiss && <button className="primary">{dialog === 'apply' ? t.apply : t.ok}</button>}
-            </footer>
-          </form>
+        {dialog === 'account' ? (
+          <Account close={close} />
+        ) : (
+          dialog && (
+            <form key={dialog} onSubmit={submit}>
+              <h2 id="heading">{t[dialog]}</h2>
+              {contents(dialog)}
+              <footer>
+                <button type="button" onClick={close}>
+                  {dismiss ? t.close : t.cancel}
+                </button>
+                {!dismiss && <button className="primary">{dialog === 'apply' ? t.apply : t.ok}</button>}
+              </footer>
+            </form>
+          )
         )}
       </dialog>
     </main>

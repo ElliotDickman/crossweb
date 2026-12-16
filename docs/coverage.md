@@ -21,6 +21,7 @@ Q5 | Quality, themes, rebuses, inventory | 5 | analysis | sunday, rebus | manual
 K6 | Clues, bank, styles, proof | 6 | clues | split, styles | manual Gate 6 | B links, color, proof, I bulk editing, expanded styling open
 P7 | Layout, profiles and packages | 7 | PDF | sunday | manual Gate 7 and profile table | B preview and download, X sample extraction only, publisher checks open
 M8 | Offline, accessibility, performance, parity | 8 | integration | all | offline shell and favicon, manual release matrix and manual audit | B three engines and offline, manual release gates open
+U1 | Optional email account | Post-8 | Account, auth | account.spec, live Neon main | sign up, retrieve session, reload, sign out, sign in, preserve local edits | Live Chromium, verification email and deployed origin open
 
 See docs/release.md for the manual matrix and timing probe. See docs/formats.md for external checks.
 

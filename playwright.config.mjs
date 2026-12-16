@@ -11,6 +11,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'node node_modules/vite/bin/vite.js --host 127.0.0.1 --port 5187 --strictPort',
+      env: { VITE_NEON_AUTH_URL: 'http://127.0.0.1:5187/test-auth' },
       url: 'http://127.0.0.1:5187',
     },
     {

@@ -13,6 +13,14 @@ Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address 
 - Use Grid to lock a cell, the current entry or the layout. Multiple lock sources can protect one cell. Use Clues to edit the active clue or retrieve text from a previous span.
 - File → Save a copy creates a named local project. File → Download project saves portable JSON with the `.crossweb` extension. Use File → Open to load it into a separate project. Browser storage can be cleared. Keep a downloaded copy outside the browser.
 
+## Optional email account
+
+Use File → Account → Create account to register with a name, email address and password. Return to Account to sign in, see the current email address or sign out. Puzzles stay local.
+
+Set `VITE_NEON_AUTH_URL` to the branch's public Auth Base URL and restart Vite or rebuild. Without it the Account command is hidden. After the Neon CLI pulls settings, add `VITE_NEON_AUTH_URL=${NEON_AUTH_BASE_URL}` to the ignored `.env.local`. Register the deployed application origin in Neon's trusted domains. Keep all database credentials out of browser variables.
+
+The account dialog loads `@neon/auth` on demand. The Neon CLI reads `neon.ts` via `@neon/config` (both packages Apache-2.0). Better Auth declarations require `@types/node` (MIT). The optional server-only Bun SQLite type is marked unavailable to the browser.
+
 ## Check
 
 Run `npx playwright install` once, then `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e` and `npm run build`. CI runs the browser workflow in Chromium, WebKit and Firefox. Build includes typecheck. The optional `node tests/probes.mjs` runs isolated Chromium experiments.

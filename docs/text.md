@@ -1,5 +1,9 @@
 # Issue 9 review
 
+## Email account · 2026-12-16
+
+Reviewed Account, Create account, Sign in, Sign out, email code and failure labels. Provider errors stay outside the interface. The account dialog explains local puzzle storage. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 2AA3FCBB7E77DC4AB3CF1AB781D4B229A511F8A23FBB551DEB17440223E289A5.
+
 Draft 0, 2026-12-16. No approval. The linked Issue 9 PDF could not be retrieved by the web tool. Require a human dictionary, sense, grammar and rendered-string check. Record reviewer, date, issue and exact catalog hash here. Any change voids approval.
 
 Technical nouns use the singular as shown. Crossweb is a product name. Grid means the array of cells. Across and Down name horizontal and vertical entries. Words and Clues name collections of answers and prompts. File is a stored document. View is the display mode. Edit and Export are verbs for changing and writing data. Untitled is an adjective for an unnamed draft. Check visible strings, singular and plural counts, value substitutions, dialogs, errors and announcements. The AST check detects literal JSX text, accessible attributes and likely prose. It cannot certify compliance.
