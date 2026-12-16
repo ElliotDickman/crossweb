@@ -472,3 +472,55 @@ button.active.down:focus {
     box-shadow: none !important;
   }
 }
+.tools {
+  overflow: auto;
+  padding: 8px;
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+.tools header {
+  position: sticky;
+  top: -8px;
+  justify-content: space-between;
+  z-index: 1;
+}
+.tools label,
+.tools summary,
+.tools h3 {
+  font-size: 13px;
+  margin: 8px 0;
+}
+.tools input,
+.tools select {
+  max-width: 60%;
+}
+.tools input[type='number'] {
+  width: 90px;
+}
+.tools input[type='file'] {
+  max-width: 100%;
+}
+.tools summary {
+  cursor: pointer;
+}
+.tools section {
+  border-bottom: 1px solid var(--line);
+  padding-block: 5px;
+}
+.tools button {
+  white-space: normal;
+  text-align: left;
+}
+.tools .candidate {
+  width: 100%;
+  color: var(--blue);
+}
+.tools small {
+  display: block;
+  margin-left: 8px;
+}
+@media print {
+  button.preview {
+    outline: 0 !important;
+  }
+}

@@ -30,3 +30,7 @@ Check the ordinary vocabulary, inflections and sense of every other catalog term
 ## Stage 2 · Issue 9 · 2026-12-16
 
 PUZ and CCXML are format names. Player data is a noun phrase for saved solver progress. Original is a noun for the unchanged input. Check loss reports for multiple locations. Catalog revision is the Stage 2 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.
+
+## Stage 3 · Issue 9 · 2026-12-16
+
+Score is a noun for ranking a word. Exclude and include are verbs for list eligibility. Sample only identifies original test data. Check pattern symbols, row counts, rejected rows, filter labels and keyboard output. Catalog revision is the Stage 3 commit. Manual vocabulary, grammar and rendered review pending. Prior approvals do not carry over.

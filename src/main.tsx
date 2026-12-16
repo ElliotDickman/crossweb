@@ -1,3 +1,5 @@
+import { WordPane, modes, type Mode } from './WordPane'
+import type { Proposal } from './fill'
 import { createRoot } from 'react-dom/client'
 import {
   useState,
@@ -74,6 +76,13 @@ const coord = (i: number, w: number) => t.position(Math.floor(i / w) + 1, (i % w
 const formText = (data: FormData, k: string) => String(data.get(k) ?? '')
 const sizes = ['15', '21', 'custom']
 function App() {
+  const [mode, setMode] = useState<Mode>()
+  const [suggestion, suggest] = useState<Proposal>()
+  function leave() {
+    setMode(undefined)
+    suggest(undefined)
+    focus()
+  }
   const [keys, setKeys] = useState(readKeys)
   const [draftKeys, configure] = useState(keys)
   const binding = (key: string) => keyOptions[key as keyof typeof keyOptions]
@@ -156,6 +165,8 @@ function App() {
     focus()
   }
   function reset() {
+    setMode(undefined)
+    suggest(undefined)
     setCursor(0)
     anchor.current = 0
     select([])
@@ -343,7 +354,7 @@ function App() {
       'removeCol',
       'checks',
     ],
-    words: ['words', 'next', 'previous', 'switch', 'entries'],
+    words: [...modes, 'words', 'next', 'previous', 'switch', 'entries'],
     clues: ['clues', 'editClue', 'lost'],
     view: [
       'editor',
@@ -393,6 +404,17 @@ function App() {
   }
   function command(k: Command) {
     if (disabled(k)) return
+    if (modes.some((m) => m === k)) {
+      close()
+      setPane(true)
+      setMode(k as Mode)
+      focusGrid.current = false
+      return
+    }
+    if (['words', 'clues', 'blank', 'solution', 'pane', 'new', 'open'].includes(k)) {
+      setMode(undefined)
+      suggest(undefined)
+    }
     close()
     setMessage(undefined)
     setConflict(undefined)
@@ -1012,7 +1034,7 @@ function App() {
           </label>
         )
       case 'tools':
-        return cellMenu.map((k) => commandButton(k))
+        return (['find', ...cellMenu] as Command[]).map((k) => commandButton(k))
       case 'style':
         return (
           <>
@@ -1279,7 +1301,10 @@ function App() {
                     active = i === j,
                     locked = fixed.has(j),
                     number = c.label || grid.numbers.get(j),
-                    v = c.display || c.token
+                    v =
+                      editing && suggestion?.tokens[j] !== undefined && suggestion.tokens[j] !== c.token
+                        ? suggestion.tokens[j]
+                        : c.display || c.token
                   const label = [
                     coord(j, w),
                     active && e ? entryName(e) : number,
@@ -1302,7 +1327,13 @@ function App() {
                         editing && e?.at.includes(j) ? 'run' : '',
                         editing && active ? 'active' : '',
                         editing && locked ? 'locked' : '',
-                        editing && preview.has(j) ? 'preview' : '',
+                        editing &&
+                        (preview.has(j) ||
+                          (suggestion?.block !== undefined &&
+                            partners(p, suggestion.block).includes(j)) ||
+                          (suggestion?.tokens[j] !== undefined && suggestion.tokens[j] !== c.token))
+                          ? 'preview'
+                          : '',
                         editing && active ? dir : '',
                       ]
                         .filter(Boolean)
@@ -1407,10 +1438,25 @@ function App() {
                 {commandButton('words')}
                 {commandButton('clues')}
               </header>
-              <div className="lists">
-                {entries('words')}
-                {entries('clues')}
-              </div>
+              {mode ? (
+                <WordPane
+                  mode={mode}
+                  p={p}
+                  slot={slot ?? -1}
+                  selection={selected}
+                  preview={suggest}
+                  leave={leave}
+                  apply={(fn, confirm) => {
+                    leave()
+                    change(fn, confirm)
+                  }}
+                />
+              ) : (
+                <div className="lists">
+                  {entries('words')}
+                  {entries('clues')}
+                </div>
+              )}
             </aside>
           </>
         )}

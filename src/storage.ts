@@ -11,10 +11,11 @@ export type Saved = {
 export class Stale extends Error {}
 function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('crossweb', 2)
+    const request = indexedDB.open('crossweb', 3)
     request.onerror = request.onblocked = () => reject()
     request.onupgradeneeded = (e) => {
       const db = request.result
+      if (e.oldVersion < 3) db.createObjectStore('resources')
       if (e.oldVersion === 0) db.createObjectStore('projects', { keyPath: 'id' })
       if (e.oldVersion === 1) {
         // Prototype rows had no checkpoint list. Copy before writing any upgrades.
@@ -111,4 +112,18 @@ export function save(
 export async function savedRows() {
   await queue
   return recent()
+}
+export async function localData<T>(key: string, value?: T) {
+  const db = await database()
+  try {
+    return await new Promise<T | undefined>((resolve, reject) => {
+      const tx = db.transaction('resources', value === undefined ? 'readonly' : 'readwrite')
+      const store = tx.objectStore('resources')
+      const req = value === undefined ? store.get(key) : store.put(value, key)
+      tx.oncomplete = () => resolve(value ?? (req.result as T))
+      tx.onabort = () => reject(tx.error)
+    })
+  } finally {
+    db.close()
+  }
 }

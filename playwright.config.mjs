@@ -1,5 +1,6 @@
 import { defineConfig } from '@playwright/test'
 export default defineConfig({
+  testDir: 'tests',
   testMatch: '**/*.spec.mjs',
   projects: ['chromium', 'firefox', 'webkit'].map((browserName) => ({
     name: browserName,

@@ -14,7 +14,7 @@ E1 | Menus, keyboard, panes, views | 1 | main | styles, rebus | keyboard, pane, 
 D1 | Region tools and structural edits | 1 | model, main | rectangle | drag, resize, region unit tests, manual tools sweep | I, B subset
 P1 | Save, open, checkpoints, conflict | 1 | storage | locked | Gate 1 reload, quota, tabs, copy, migrate | B
 F2 | PUZ and CCXML input, losses and export | 2 | adapters | independent pair needed | manual Gate 2 and format table | B, X tiny PUZ with puzpy only
-W3 | Lists, search, fit, replace | 3 | index | CAT CAR CAN CAP | manual Gate 3 | –
+W3 | Lists, search, fit, replace | 3 | index | CAT CAR CAN CAP | manual Gate 3 | B, full scale and extended imports open
 A4 | Guided, automatic, refill, analysis | 4 | solver | tiny, impossible | manual Gate 4 and brute force | –
 Q5 | Quality, themes, rebuses, inventory | 5 | analysis | sunday, rebus | manual Gate 5 | –
 K6 | Clues, bank, styles, proof | 6 | clues | split, styles | manual Gate 6 | –

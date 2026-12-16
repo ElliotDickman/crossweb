@@ -1,4 +1,8 @@
-# Stage 2 handoff
+# Stage 3 handoff
+
+Words → Word lists manages IndexedDB data separate from the puzzle. Original sample only, six words. First enabled source wins after personal overrides and bans. Plain lines use 50 by default. Semicolon, comma or tab fields use word, score (0–100), tags. Preview shows up to 30 rejected row numbers. Multiline quoted CSV and arbitrary score scaling remain open. Search words accepts ?, *, [ABC], [!ABC], filters and anagrams. Find fits previews on focus, Enter commits and Escape discards. The first 200 quick fits per length are considered for alternative sorting. Independent search pages 50 rows. Full-scale profiling remains open. Next A4, use the same search.worker.ts and fill.ts for small brute-force comparisons, scoped preview, Stop and stale result tests.
+
+## Historical Stage 2 handoff
 
 Open .puz and .ccxml via File or drop. Use Export for conversion. File → Download original retrieves the unchanged source. See docs/formats.md. Gate 2 browser tests pass on three engines. Remaining check F2 needs independent Compiler exports and the application for comparison. Next W3, implement list parsing, worker index and Words pane. Verify CAT, CAR, CAN, CAP and cancellation. Keep index data outside the project. Run README checks at integration.
 
