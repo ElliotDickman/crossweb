@@ -313,6 +313,7 @@ export const t = {
   checks: 'Check grid',
   blank: 'Blank puzzle',
   solution: 'Solution',
+  allCaps: 'All caps',
   editor: 'Editor',
   pane: 'Side pane',
   second: 'Second pane',

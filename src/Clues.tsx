@@ -29,6 +29,7 @@ export function Rich({ entry: e }: { entry: Entry }) {
 }
 type RecordClue = { clue: string; answer: string; source: string; date: string; uses: number }
 type Props = {
+  showFill: (value: string) => string
   mode: 'workshop' | 'proof'
   p: Project
   slot: number
@@ -37,7 +38,7 @@ type Props = {
   apply: (fn: Edit) => void
   leave: () => void
 }
-export function Clues({ mode, p, slot, entryName, go, apply, leave }: Props) {
+export function Clues({ mode, p, slot, entryName, showFill, go, apply, leave }: Props) {
   const e = p.entries[slot],
     answer = e?.answer.join('') ?? ''
   const [filter, setFilter] = useState(''),
@@ -347,7 +348,7 @@ export function Clues({ mode, p, slot, entryName, go, apply, leave }: Props) {
               <section key={a.id}>
                 <button onClick={() => go(a.at[0], a)}>
                   {entryName(a)} · <Rich entry={a} /> {references(p, a, entryName)}{' '}
-                  {show && a.answer.join('')}
+                  {show && showFill(a.answer.join(''))}
                 </button>
               </section>
             ))}

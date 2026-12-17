@@ -1,5 +1,9 @@
 # Issue 9 review
 
+## Fill display · 2026-12-17
+
+All caps names a display setting in View. The toggle exposes its state through aria-pressed. Author text is preserved. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 4C671EE314DC1FCD6397906C249D7571F815B4A4250B54E385E376ACDB6628BD.
+
 ## Editor controls · 2026-12-17
 
 Reviewed the three Next commands in Words, their empty results, Filled and Issues, and the account and online puzzle accessible names. Toolbar icons reuse the catalog commands. An isolated blank has no orthogonally adjacent blank. The grid issue count excludes dictionary search results. Manual Issue 9 and VoiceOver checks remain open. Catalog SHA-256 7700CA3B3B9F564029E3B161C7666F3B9BFCEC142BF239F488982EE2E9FFFA4C.

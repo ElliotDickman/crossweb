@@ -145,6 +145,14 @@ function App() {
     focus()
   }
   const [keys, setKeys] = useState(readKeys)
+  const [allCaps, setAllCaps] = useState(() => {
+    try {
+      return localStorage.getItem('allCaps') !== 'false'
+    } catch {
+      return true
+    }
+  })
+  const showFill = (value: string) => (allCaps ? value.toUpperCase() : value)
   const [draftKeys, configure] = useState(keys)
   const binding = (key: string) => keyOptions[key as keyof typeof keyOptions]
   const hints = {
@@ -255,7 +263,7 @@ function App() {
   }, [loading])
   const entryName = (a: Entry) =>
     [p.cells[a.at[0]].label || grid.numbers.get(a.at[0]), t[a.dir]].join(' ')
-  const pattern = (a: Entry) => a.answer.map(patternToken).join('')
+  const pattern = (a: Entry) => showFill(a.answer.map(patternToken).join(''))
   const count = p.cells.filter((c) => c.block).length
   const openCount = p.cells.length - count
   const filledCount = p.cells.filter((c) => !c.block && c.token).length
@@ -352,7 +360,7 @@ function App() {
       if (line.scrollWidth > line.clientWidth)
         line.scrollLeft = mark.offsetLeft - (line.clientWidth - mark.offsetWidth) / 2
     }
-  }, [i, p, pane, side, view, loading])
+  }, [i, p, pane, side, view, loading, allCaps])
   useLayoutEffect(() => {
     if (dialog) {
       modal.current?.showModal()
@@ -535,6 +543,7 @@ function App() {
       'editor',
       'blank',
       'solution',
+      'allCaps',
       'pane',
       'focusPane',
       'second',
@@ -668,6 +677,14 @@ function App() {
         requestAnimationFrame(() =>
           document.querySelector<HTMLInputElement>('aside>.lists>.list:not([hidden])>input')?.focus(),
         )
+        break
+      case 'allCaps':
+        setAllCaps(!allCaps)
+        try {
+          localStorage.setItem('allCaps', String(!allCaps))
+        } catch {
+          // The preference still works for this session.
+        }
         break
       case 'pane':
         setPane(!pane)
@@ -1068,7 +1085,7 @@ function App() {
         key={k}
         data-command={k}
         disabled={disabled(k)}
-        aria-pressed={pressed}
+        aria-pressed={k === 'allCaps' ? allCaps : pressed}
         onClick={() => command(k)}
       >
         {t[k]}
@@ -1233,7 +1250,7 @@ function App() {
                   >
                     {index + 1} · {name(project)} ·{' '}
                     {project.cells
-                      .map((c) => c.token)
+                      .map((c) => showFill(c.token))
                       .join('')
                       .slice(0, 30)}
                   </button>
@@ -1345,7 +1362,7 @@ function App() {
         return p.lost.length
           ? p.lost.map((a, index) => (
               <section key={a.id}>
-                {a.answer.join('')} · {a.clue}
+                {showFill(a.answer.join(''))} · {a.clue}
                 <button
                   type="button"
                   disabled={!e}
@@ -1623,13 +1640,13 @@ function App() {
               t.gridInput,
               coord(i, w),
               e ? entryName(e) : t[dir],
-              cell.token || t.empty,
+              showFill(cell.token) || t.empty,
               fixed.has(i) ? t.locked : '',
             ].join(' ')}
             defaultValue={caret}
             autoComplete="off"
             autoCorrect="off"
-            autoCapitalize="characters"
+            autoCapitalize={allCaps ? 'characters' : 'none'}
             spellCheck={false}
             enterKeyHint="done"
             onFocus={() => {
@@ -1720,15 +1737,16 @@ function App() {
                     active = i === j,
                     locked = fixed.has(j),
                     number = c.label || grid.numbers.get(j),
+                    original = showFill(c.display || c.token),
                     v =
                       editing && suggestion?.tokens[j] !== undefined && suggestion.tokens[j] !== c.token
-                        ? suggestion.tokens[j]
-                        : c.display || c.token
+                        ? showFill(suggestion.tokens[j])
+                        : original
                   const label = [
                     coord(j, w),
                     active && e ? entryName(e) : number,
                     active && !e ? t[dir] : '',
-                    c.block ? t.block : view === 'blank' ? t.empty : c.token || t.empty,
+                    c.block ? t.block : view === 'blank' ? t.empty : showFill(c.token) || t.empty,
                     editing && (locked ? t.locked : t.unlocked),
                   ]
                     .filter(Boolean)
@@ -1820,10 +1838,10 @@ function App() {
                                   Math.min(0.57, 1.18 / Math.max(1, Array.from(v).length)) + 'em',
                               }}
                             >
-                              {v !== (c.display || c.token) ? (
+                              {v !== original ? (
                                 <>
                                   <b className="onScreen">{v}</b>
-                                  <b className="onPaper">{c.display || c.token}</b>
+                                  <b className="onPaper">{original}</b>
                                 </>
                               ) : (
                                 v
@@ -1880,7 +1898,7 @@ function App() {
                         {view !== 'blank' && (
                           <span className="pattern">
                             {a.answer.map((token, k) => {
-                              const part = patternToken(token)
+                              const part = showFill(patternToken(token))
                               return k === hit.offset ? <mark key={k}>{part}</mark> : part
                             })}
                           </span>
@@ -1917,6 +1935,7 @@ function App() {
               </header>
               {mode === 'proof' || mode === 'workshop' ? (
                 <Clues
+                  showFill={showFill}
                   mode={mode}
                   p={p}
                   slot={slot ?? -1}
@@ -1930,6 +1949,7 @@ function App() {
                 />
               ) : mode === 'themes' || mode === 'inventory' ? (
                 <Construction
+                  showFill={showFill}
                   p={p}
                   id={ws.id}
                   slot={slot ?? -1}

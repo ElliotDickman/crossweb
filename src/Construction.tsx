@@ -6,6 +6,7 @@ import { localData } from './storage'
 import { type Proposal } from './fill'
 import { t } from './text'
 type Props = {
+  showFill: (value: string) => string
   p: Project
   id: string
   mode: 'themes' | 'inventory'
@@ -16,7 +17,18 @@ type Props = {
   preview: (a?: Proposal) => void
   leave: () => void
 }
-export function Construction({ p, id, mode, slot, entryName, go, apply, preview, leave }: Props) {
+export function Construction({
+  p,
+  id,
+  mode,
+  slot,
+  entryName,
+  showFill,
+  go,
+  apply,
+  preview,
+  leave,
+}: Props) {
   const [tray, setTray] = useState<Theme[]>([]),
     [phrase, setPhrase] = useState(''),
     [letters, setLetters] = useState(''),
@@ -159,7 +171,7 @@ export function Construction({ p, id, mode, slot, entryName, go, apply, preview,
           {rows.map((a) => (
             <section key={a.id}>
               <button onClick={() => go(a)}>
-                {entryName(a)} · {a.at.length} · {a.answer.map((v) => v || '·').join('')}{' '}
+                {entryName(a)} · {a.at.length} · {showFill(a.answer.map((v) => v || '·').join(''))}{' '}
                 {a.locked && t.locked}
               </button>
               <small>

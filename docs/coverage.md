@@ -11,6 +11,7 @@ G1 | Number, cross, warn, reflect | 1 | model | tiny, rectangle | grid invariant
 L1 | Protect cells, spans and pattern | 1 | model | locked | Gate 1 mirrored edit, locked paste | B, pattern unit tests
 C1 | Match and recover clues | 1 | model | split | Gate 1 renumber and undo, retrieve clue | B
 E1 | Menus, keyboard, panes, views | 1 | main | styles, rebus | keyboard, pane, views, manual Mac | B, Mac open
+E3 | Uppercase fill preference | Post-8 | main, Clues, Construction | gate.spec | default on, mixed case, locked entries, rebus display, crossing patterns, reload and native spelling | Browser regression, manual text review open
 E2 | Construction shortcuts and feedback | Post-8 | main, Icon, model, style | gate.spec, model.test, account.spec, online.spec | both crossing clues, locked letters and print, pane preferences, next incomplete entry, isolated blank, grid issues, statistics, account and cloud buttons | I, B, VoiceOver and physical devices open
 E1m | Mobile grid, keyboard and zoom | 1, 8 | main, viewport, gridTouch, style | mobile.spec | touch entry, focus, simulated keyboard resize and pan, rotation, pinch, Fit, block cancellation | B in emulation, physical iOS Chrome, Safari and VoiceOver open
 D1 | Region tools and structural edits | 1 | model, main | rectangle | drag, resize, region unit tests, manual tools sweep | I, B subset
