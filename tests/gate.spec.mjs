@@ -24,13 +24,11 @@ async function download(p) {
   return JSON.parse(await readFile(await (await event).path(), 'utf8'))
 }
 async function open(p, project) {
-  await p
-    .locator('input[type=file]')
-    .setInputFiles({
-      name: 'test.crossweb',
-      mimeType: 'application/json',
-      buffer: Buffer.from(JSON.stringify(project)),
-    })
+  await p.locator('input[type=file]').setInputFiles({
+    name: 'test.crossweb',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(project)),
+  })
 }
 test('Gate 1 crossing locks, renumber, split, undo, reload, fresh profile', async ({
   page: p,
@@ -330,4 +328,67 @@ test('custom dimensions, row edits and saved clue retrieval', async ({ page: p }
   await button(p, 'Use clue').click()
   await p.locator('dialog .primary').click()
   await expect(p.locator('.current')).toContainText('For instance')
+})
+
+test('locked text, crossing selection, clue edit and printed appearance', async ({ page: p }) => {
+  await start(p)
+  await p.keyboard.type('CAT')
+  await menu(p, 'Grid', 'Lock entry')
+  await cells(p).nth(16).click()
+  const locked = cells(p).nth(1)
+  await expect(locked).toHaveCSS('background-color', 'rgb(247, 247, 247)')
+  await expect(locked.locator('span')).toHaveCSS('font-weight', '750')
+  expect(await locked.evaluate((el) => getComputedStyle(el, '::after').content)).toBe('none')
+  const across = p.locator('.cross-entry').first(),
+    down = p.locator('.cross-entry').last()
+  await expect(across).toContainText('16 Across')
+  await expect(down).toContainText('2 Down')
+  await down.locator('.cross-line').click()
+  await expect(cells(p).nth(16)).toBeFocused()
+  await expect(active(p)).toHaveAttribute('aria-label', /Down/)
+  await expect(down.locator('.pattern')).toHaveText(/^A/)
+  await across.locator('.cross-clue').click()
+  await p.locator('dialog textarea').fill('A crossing clue')
+  await button(p, 'OK').click()
+  await expect(across).toContainText('A crossing clue')
+  await expect(active(p)).toHaveAttribute('aria-label', /Across/)
+  await p.emulateMedia({ media: 'print' })
+  await expect(locked.locator('span')).toHaveCSS('font-weight', '500')
+  await expect(locked).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+})
+
+test('pane width and collapse survive reload and F6 restores the pane', async ({ page: p }) => {
+  await start(p)
+  const slider = p.locator('.divider')
+  await slider.focus()
+  await slider.press('End')
+  await expect(slider).toHaveValue('600')
+  const toggle = p.locator('main>header [data-command=pane]')
+  await toggle.click()
+  await expect(p.locator('aside')).toHaveCount(0)
+  await p.reload()
+  await expect(active(p)).toBeFocused()
+  await expect(p.locator('aside')).toHaveCount(0)
+  await p.keyboard.press('F6')
+  await expect(slider).toHaveValue('600')
+  await expect(p.getByLabel('Filter Words')).toBeFocused()
+})
+
+test('grid statistics and next edit navigation', async ({ page: p }) => {
+  await start(p)
+  await menu(p, 'Words', 'Next isolated blank')
+  await expect(p.locator('footer.notice')).toContainText('No isolated blanks')
+  await menu(p, 'Words', 'Next incomplete entry')
+  await expect(active(p)).toHaveAttribute('aria-label', /1 Down/)
+  await p.keyboard.press('Space')
+  await p.keyboard.type('CAT')
+  await expect(p.locator('.stat').nth(2)).toContainText('1%')
+  await p.locator('.stat').nth(2).click()
+  await expect(p.locator('dialog')).toContainText('3 / 225')
+  await p.keyboard.press('Escape')
+  await cells(p).nth(17).click()
+  await p.keyboard.press('.')
+  await expect(p.locator('.stat').nth(1)).toContainText('2 (1%)')
+  await menu(p, 'Words', 'Next grid issue')
+  await expect(active(p)).toHaveAttribute('data-index', '208')
 })

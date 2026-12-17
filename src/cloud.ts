@@ -55,7 +55,8 @@ export function useOnline(
   saved: boolean,
   accountOpen: boolean,
 ) {
-  const [link, setLink] = useState<Link>()
+  // Undefined means the local lookup is pending. Null means a local-only puzzle.
+  const [link, setLink] = useState<Link | null>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [retry, setRetry] = useState(0)
@@ -69,7 +70,7 @@ export function useOnline(
     let active = true
     localData<Link>(key(id)).then(
       (value) => {
-        if (active) setLink(value)
+        if (active) setLink(value ?? null)
       },
       () => {
         if (active) setError(t.onlineFailed)
@@ -121,9 +122,9 @@ export function useOnline(
   }, [id, revision, link, saved, accountOpen, retry])
   async function detach() {
     await localData(key(id), null)
-    setLink(undefined)
+    setLink(null)
     setError('')
   }
   const status = busy ? t.onlineBusy : link ? (pending || error ? t.onlinePending : t.onlineSaved) : ''
-  return { link, error, busy, status, save, detach }
+  return { link, error, busy: busy || link === undefined, status, save, detach }
 }

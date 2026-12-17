@@ -1,5 +1,9 @@
 # Issue 9 review
 
+## Editor controls · 2026-12-17
+
+Reviewed the three Next commands in Words, their empty results, Filled and Issues, and the account and online puzzle accessible names. Toolbar icons reuse the catalog commands. An isolated blank has no orthogonally adjacent blank. The grid issue count excludes dictionary search results. Manual Issue 9 and VoiceOver checks remain open. Catalog SHA-256 7700CA3B3B9F564029E3B161C7666F3B9BFCEC142BF239F488982EE2E9FFFA4C.
+
 ## Online puzzles · 2026-12-16
 
 Reviewed Sign in with Google, Online puzzles, save and copy actions, the removal warning and messages for offline and conflicting changes. Titles and account addresses are user content. Manual Issue 9 and VoiceOver checks remain open. Catalog SHA-256 B280852CD4686EC4144166EDE6F0A160D237B95968F90A1AD25526308CDB04AC.

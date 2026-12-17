@@ -1,7 +1,8 @@
+import { Icon } from './Icon'
 import { useGridTouch } from './gridTouch'
 import { Account } from './Account'
 import { Online } from './Online'
-import { useOnline } from './cloud'
+import { useOnline, user } from './cloud'
 import { watchViewport, revealCursor } from './viewport'
 import { Publish } from './Publish'
 import { Clues, Rich } from './Clues'
@@ -25,6 +26,8 @@ import {
   edit,
   scan,
   protectedAt,
+  nextIncomplete,
+  nextGap,
   partners,
   blocks,
   Conflict,
@@ -66,6 +69,21 @@ function readKeys() {
   }
   return standard
 }
+function readPane() {
+  try {
+    const value = JSON.parse(localStorage.getItem('sidePane') || 'null')
+    if (
+      typeof value?.open === 'boolean' &&
+      Number.isInteger(value.width) &&
+      value.width >= 210 &&
+      value.width <= 600
+    )
+      return { open: value.open as boolean, width: value.width as number }
+  } catch {
+    /* Use defaults if storage is unavailable. */
+  }
+  return { open: true, width: 290 }
+}
 const shortcuts: Partial<Record<Command, string>> = {
   undo: t.undoHint,
   redo: t.redoHint,
@@ -81,6 +99,7 @@ const shortcuts: Partial<Record<Command, string>> = {
   paste: t.pasteKey,
 }
 const name = (p: Project) => p.title || t.untitled
+const patternToken = (v: string) => (v.length > 1 ? '[' + v + ']' : v || '·')
 const coord = (i: number, w: number) => t.position(Math.floor(i / w) + 1, (i % w) + 1)
 const formText = (data: FormData, k: string) => String(data.get(k) ?? '')
 const sizes = ['15', '21', 'custom']
@@ -156,11 +175,20 @@ function App() {
     selected = selection.length ? selection : [i]
   const [view, setView] = useState<View>('editor'),
     editing = view === 'editor'
-  const [pane, setPane] = useState(true),
-    [second, setSecond] = useState(false),
+  const [layout, setLayout] = useState(readPane)
+  const { open: pane, width: side } = layout
+  const setPane = (open: boolean) => setLayout((prev) => ({ ...prev, open }))
+  const setSide = (width: number) => setLayout((prev) => ({ ...prev, width: Math.round(width) }))
+  useEffect(() => {
+    try {
+      localStorage.setItem('sidePane', JSON.stringify(layout))
+    } catch {
+      /* Keep the in-session preference. */
+    }
+  }, [layout])
+  const [second, setSecond] = useState(false),
     [tab, setTab] = useState<'words' | 'clues'>('words')
   const [requestedZoom, setZoom] = useState(1),
-    [side, setSide] = useState(290),
     [fitSize, setFitSize] = useState(32)
   const zoom = Math.max(14 / fitSize, requestedZoom)
   const size = Math.max(14, Math.floor(fitSize * zoom))
@@ -177,7 +205,35 @@ function App() {
     [dialog, setDialog] = useState<Command>()
   const [rows, setRows] = useState<Saved[]>([]),
     [preset, setPreset] = useState('15')
-  const cloud = useOnline(ws.id, ws.revision, p, ws.status === 'saved', dialog === 'account')
+  const [initials, setInitials] = useState('')
+  const accountOpen = dialog === 'account'
+  const cloud = useOnline(ws.id, ws.revision, p, ws.status === 'saved', accountOpen)
+  useEffect(() => {
+    if (
+      !import.meta.env.VITE_NEON_AUTH_URL ||
+      accountOpen ||
+      new URLSearchParams(location.search).has('neon_auth_session_verifier')
+    )
+      return
+    let active = true
+    user()
+      .then(({ name }) => {
+        if (!active) return
+        const parts = name.trim().split(/\s+/)
+        setInitials(
+          [parts[0], parts.length > 1 ? parts.at(-1) : '']
+            .map((word) => Array.from(word || '')[0])
+            .join('')
+            .toUpperCase(),
+        )
+      })
+      .catch(() => {
+        if (active) setInitials('')
+      })
+    return () => {
+      active = false
+    }
+  }, [accountOpen])
   const [message, setMessage] = useState<Command>(),
     [conflict, setConflict] = useState<number>()
   const [pending, setPending] = useState<Project>()
@@ -199,8 +255,29 @@ function App() {
   }, [loading])
   const entryName = (a: Entry) =>
     [p.cells[a.at[0]].label || grid.numbers.get(a.at[0]), t[a.dir]].join(' ')
-  const pattern = (a: Entry) => a.answer.map((v) => (v.length > 1 ? '[' + v + ']' : v || '·')).join('')
+  const pattern = (a: Entry) => a.answer.map(patternToken).join('')
   const count = p.cells.filter((c) => c.block).length
+  const openCount = p.cells.length - count
+  const filledCount = p.cells.filter((c) => !c.block && c.token).length
+  const issues = useMemo(
+    () =>
+      [
+        ...Array.from(grid.short, (index) => ({ index, dir: undefined, reason: 'short' as const })),
+        ...grid.areas
+          .slice(1)
+          .map((area) => ({ index: area[0], dir: undefined, reason: 'disconnected' as const })),
+        ...p.entries
+          .filter((a) => a.review)
+          .map((a) => ({ index: a.at[0], dir: a.dir, reason: 'review' as const })),
+      ].sort((a, b) => a.index - b.index),
+    [grid, p],
+  )
+  const stats = [
+    ['entries', t.entries, p.entries.length],
+    ['blocks', t.blocks, count + ' (' + Math.round((100 * count) / p.cells.length) + '%)'],
+    ['openCells', t.filled, (openCount ? Math.floor((100 * filledCount) / openCount) : 0) + '%'],
+    ['checks', t.issues, issues.length],
+  ] as const
   function focus() {
     if (typing.current && document.activeElement === typing.current) return
     focusGrid.current = true
@@ -268,6 +345,14 @@ function App() {
       target?.focus({ preventScroll: true })
     if (board.current) revealCursor(board.current)
   }, [i, dir, loading, size, dialog, menu, p])
+  useLayoutEffect(() => {
+    // Keep the crossing visible in a long answer without moving the board.
+    for (const mark of document.querySelectorAll<HTMLElement>('.pattern > mark')) {
+      const line = mark.parentElement!
+      if (line.scrollWidth > line.clientWidth)
+        line.scrollLeft = mark.offsetLeft - (line.clientWidth - mark.offsetWidth) / 2
+    }
+  }, [i, p, pane, side, view, loading])
   useLayoutEffect(() => {
     if (dialog) {
       modal.current?.showModal()
@@ -429,8 +514,22 @@ function App() {
       'insertCol',
       'removeCol',
       'checks',
+      'blocks',
+      'openCells',
     ],
-    words: [...modes, 'themes', 'inventory', 'words', 'next', 'previous', 'switch', 'entries'],
+    words: [
+      ...modes,
+      'themes',
+      'inventory',
+      'words',
+      'next',
+      'previous',
+      'nextIncomplete',
+      'nextGap',
+      'nextProblem',
+      'switch',
+      'entries',
+    ],
     clues: ['workshop', 'proof', 'clues', 'editClue', 'lost'],
     view: [
       'editor',
@@ -463,6 +562,11 @@ function App() {
     'xml',
     'source',
     'checks',
+    'blocks',
+    'openCells',
+    'nextIncomplete',
+    'nextGap',
+    'nextProblem',
     'entries',
     'words',
     'clues',
@@ -598,6 +702,26 @@ function App() {
       case 'all':
         select(p.cells.map((_, j) => j))
         break
+      case 'nextIncomplete': {
+        const next = nextIncomplete(p, slot)
+        if (next) go(next.index, next.dir)
+        else setMessage('noIncomplete')
+        break
+      }
+      case 'nextGap': {
+        const next = nextGap(p, i)
+        if (next !== undefined) go(next)
+        else setMessage('noGap')
+        break
+      }
+      case 'nextProblem': {
+        const next = issues.find((item) => item.index > i) ?? issues[0]
+        if (next) {
+          go(next.index, next.dir)
+          setMessage(next.reason)
+        } else setMessage('noProblem')
+        break
+      }
       case 'next':
       case 'previous': {
         const n = p.entries.length
@@ -909,7 +1033,29 @@ function App() {
         close()
     }
   }
-  function commandButton(k: Command, shortcut = true) {
+  function toolbar(
+    k: 'undo' | 'redo' | 'tool' | 'lock' | 'unlock' | 'editClue' | 'pane' | 'zoomIn' | 'zoomOut',
+  ) {
+    const label = k === 'tool' || k === 'lock' || k === 'unlock' || k === 'editClue'
+    return (
+      <button
+        data-command={k}
+        title={t[k]}
+        aria-label={t[k]}
+        aria-pressed={k === 'tool' ? tool : k === 'pane' ? pane : undefined}
+        disabled={
+          disabled(k) ||
+          (k === 'zoomIn' && zoom >= 5) ||
+          (k === 'zoomOut' && (zoom <= 0.5 || size <= 14))
+        }
+        onClick={() => command(k)}
+      >
+        <Icon name={k} />
+        {label && t[k]}
+      </button>
+    )
+  }
+  function commandButton(k: Command) {
     const pressed =
       k === 'tool'
         ? tool
@@ -926,7 +1072,7 @@ function App() {
         onClick={() => command(k)}
       >
         {t[k]}
-        {shortcut && hints[k] && <kbd>{hints[k]}</kbd>}
+        {hints[k] && <kbd>{hints[k]}</kbd>}
       </button>
     )
   }
@@ -1242,8 +1388,25 @@ function App() {
           )
         )
       case 'blocks':
+        return count ? p.cells.map((c, j) => (c.block ? listButton(j) : null)) : t.noItems
       case 'openCells':
-        return p.cells.map((c, j) => (c.block === (k === 'blocks') ? listButton(j) : null))
+        return (
+          <>
+            <strong>
+              {t.filled} · {filledCount} / {openCount}
+            </strong>
+            <strong>
+              {t.unfilled} · {openCount - filledCount}
+            </strong>
+            {p.cells.map((c, j) => (!c.block && !c.token ? listButton(j) : null))}
+            {filledCount > 0 && (
+              <strong>
+                {t.filled} · {filledCount}
+              </strong>
+            )}
+            {p.cells.map((c, j) => (!c.block && c.token ? listButton(j) : null))}
+          </>
+        )
       case 'entries':
         return p.entries.map((a) => (
           <div key={a.id}>{listButton(a.at[0], a.dir, entryName(a) + ' · ' + pattern(a))}</div>
@@ -1380,8 +1543,30 @@ function App() {
         })}
         <strong>{name(p)}</strong>
         <span role="status" title={cloud.error || undefined}>
-          {(ws.status === 'saved' && cloud.status) || t[ws.status]}
+          {import.meta.env.VITE_NEON_AUTH_URL ? (
+            <button
+              className="cloud-link"
+              aria-label={t.manageOnline}
+              title={t.online}
+              onClick={() => command('online')}
+            >
+              <Icon name="online" />
+              {(ws.status === 'saved' && cloud.status) || t[ws.status]}
+            </button>
+          ) : (
+            t[ws.status]
+          )}
         </span>
+        {import.meta.env.VITE_NEON_AUTH_URL && (
+          <button
+            className="account-link"
+            aria-label={t.manageAccount}
+            title={t.account}
+            onClick={() => command('account')}
+          >
+            {initials || <Icon name="account" />}
+          </button>
+        )}
       </nav>
       <header
         onPointerDown={(ev) => {
@@ -1408,30 +1593,22 @@ function App() {
             {t[dir]}
           </button>
         )}
-        {commandButton('undo', false)}
-        {commandButton('redo', false)}
+        {toolbar('undo')}
+        {toolbar('redo')}
         <b />
-        {commandButton('tool', false)}
-        {commandButton(cell.locked ? 'unlock' : 'lock', false)}
-        {commandButton('editClue', false)}
+        {toolbar('tool')}
+        {toolbar(cell.locked ? 'unlock' : 'lock')}
+        {toolbar('editClue')}
         <b />
-        {commandButton('fit', false)}
         <div className="grid-zoom">
-          <button
-            aria-label={t.zoomOut}
-            disabled={zoom <= 0.5 || size <= 14}
-            onClick={() => command('zoomOut')}
-          >
-            {t.minus}
-          </button>
-          <button aria-label={t.fit} onClick={() => command('fit')}>
+          {toolbar('zoomOut')}
+          <button title={t.fit} aria-label={t.fit} onClick={() => command('fit')}>
             {t.fitShort}
           </button>
-          <button aria-label={t.zoomIn} disabled={zoom >= 5} onClick={() => command('zoomIn')}>
-            {t.plus}
-          </button>
+          {toolbar('zoomIn')}
         </div>
-        {commandButton('pane', false)}
+        <b />
+        {toolbar('pane')}
         <span>
           {p.pattern && t.lockedPattern} {t[p.symmetry]}
         </span>
@@ -1639,7 +1816,8 @@ function App() {
                             <span
                               style={{
                                 color: c.ink,
-                                fontSize: Math.min(0.59, 1.22 / Math.max(1, v.length)) + 'em',
+                                fontSize:
+                                  Math.min(0.57, 1.18 / Math.max(1, Array.from(v).length)) + 'em',
                               }}
                             >
                               {v !== (c.display || c.token) ? (
@@ -1671,9 +1849,13 @@ function App() {
               max={600}
               value={side}
               onChange={(ev) => setSide(Number(ev.target.value))}
-              onPointerDown={(ev) => ev.currentTarget.setPointerCapture(ev.pointerId)}
+              onPointerDown={(ev) => {
+                ev.preventDefault()
+                ev.currentTarget.setPointerCapture(ev.pointerId)
+              }}
               onPointerMove={(ev) => {
-                if (ev.buttons) setSide(Math.min(600, Math.max(210, window.innerWidth - ev.clientX)))
+                if (ev.currentTarget.hasPointerCapture(ev.pointerId))
+                  setSide(Math.min(600, Math.max(210, window.innerWidth - ev.clientX)))
               }}
             />
             <aside
@@ -1686,23 +1868,48 @@ function App() {
               }}
             >
               <section className="current">
-                <strong>{e ? entryName(e) : cell.block ? t.block : t.cell}</strong>{' '}
-                {e && (
-                  <small>
-                    {t.length} · {e.at.length}
-                  </small>
-                )}
-                <div>{e && view !== 'blank' && pattern(e)}</div>
-                <button disabled={!e || !editing} onClick={() => command('editClue')}>
-                  {e?.clue ? (
-                    <span className={editing && e.editorial?.privateMark ? 'highlight' : ''}>
-                      <Rich entry={e} /> {references(p, e, entryName)}
-                    </span>
-                  ) : (
-                    t.editClue
-                  )}
-                </button>
-                {e?.review && <small>{t.review}</small>}
+                {!e && <strong>{cell.block ? t.block : t.cell}</strong>}
+                {(['across', 'down'] as const).map((d) => {
+                  const hit = cross[d]
+                  if (!hit) return null
+                  const a = p.entries[hit.slot]
+                  return (
+                    <div key={d} className="cross-entry">
+                      <button className="cross-line" aria-current={a === e} onClick={() => go(i, d)}>
+                        <strong>{entryName(a)}</strong>
+                        {view !== 'blank' && (
+                          <span className="pattern">
+                            {a.answer.map((token, k) => {
+                              const part = patternToken(token)
+                              return k === hit.offset ? <mark key={k}>{part}</mark> : part
+                            })}
+                          </span>
+                        )}
+                        <small>
+                          {t.length} · {a.at.length}
+                        </small>
+                      </button>
+                      <button
+                        className="cross-clue"
+                        aria-label={[t.editClue, entryName(a), a.clue].join(' ')}
+                        disabled={!editing}
+                        onClick={() => {
+                          go(i, d)
+                          setDialog('editClue')
+                        }}
+                      >
+                        {a.review && <small>{t.review} · </small>}
+                        {a.clue ? (
+                          <span className={editing && a.editorial?.privateMark ? 'highlight' : ''}>
+                            <Rich entry={a} /> {references(p, a, entryName)}
+                          </span>
+                        ) : (
+                          t.editClue
+                        )}
+                      </button>
+                    </div>
+                  )
+                })}
               </section>
               <header>
                 {commandButton('words')}
@@ -1772,20 +1979,11 @@ function App() {
             : undefined
         }
       >
-        {(['entries', 'blocks', 'openCells', 'checks'] as const).map((k, index) => (
+        {stats.map(([k, label, value]) => (
           <button className="stat" key={k} onClick={() => command(k)}>
-            {t[k]}
-            <span className="separator"> · </span>
-            {
-              [
-                p.entries.length,
-                count,
-                p.cells.length - count,
-                grid.short.size +
-                  Math.max(0, grid.areas.length - 1) +
-                  p.entries.filter((a) => a.review).length,
-              ][index]
-            }
+            {label}
+            <span className="separator"> </span>
+            <strong>{value}</strong>
           </button>
         ))}
         <span aria-live="polite">

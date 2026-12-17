@@ -1,5 +1,7 @@
 # Stage 8 handoff
 
+E2 editor changes passed typecheck, catalog lint, build, 29 unit tests and 108 Playwright checks with two workers (1.3 minutes). See README for navigation and the side pane. A three-worker Firefox run timed out waiting for local saving and exposed a separate online removal race. The online test now delays the local link lookup and verifies that removal waits. Online fixtures use mocked accounts. Physical iOS, Mac and VoiceOver checks remain open. No visual puzzle browser was requested.
+
 On 2026-12-17 the deployed puzzle list returned HTTP 500 before authentication. Locally, @vercel/node 41.0.2 emitted JavaScript that imported missing native.ts and model.ts files. Keep rewriteRelativeImportExtensions enabled in tsconfig.json. The rebuilt handler returns 401 without credentials. tests/api-build.test.mjs checks startup without Vite. After the next deployment, check /api/puzzles?offset=0 for 401 when signed out, then sign in and open File → Online puzzles to verify the production database connection. No interface text changed.
 
 Cloud integration passed typecheck, catalog lint, production build, 27 unit tests and 99 Playwright checks (53.9 seconds). The two database connection strings were absent from the built JavaScript.

@@ -105,6 +105,30 @@ export function scan(p: Project) {
   }
   return { numbers, spans, crossing, short, areas }
 }
+export function nextIncomplete(p: Project, slot?: number) {
+  for (let step = 1; step <= p.entries.length; step++) {
+    const entry = p.entries[((slot ?? -1) + step) % p.entries.length]
+    const index = entry.at.find((j) => !p.cells[j].token)
+    if (index !== undefined) return { index, dir: entry.dir }
+  }
+}
+
+export function nextGap(p: Project, current: number) {
+  const { cells, width } = p
+  const blank = (i: number) => cells[i] && !cells[i].block && !cells[i].token
+  for (let step = 1; step <= cells.length; step++) {
+    const j = (current + step) % cells.length
+    if (
+      blank(j) &&
+      !blank(j - width) &&
+      !blank(j + width) &&
+      (j % width === 0 || !blank(j - 1)) &&
+      (j % width === width - 1 || !blank(j + 1))
+    )
+      return j
+  }
+}
+
 export function partners(p: Project, i: number) {
   const w = p.width,
     h = p.height,

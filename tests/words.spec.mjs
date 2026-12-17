@@ -43,7 +43,7 @@ test('search scores, exclusions, preview and discard', async ({ page: p }) => {
   // Switching to print media hides the pane and can move browser focus.
   await cat.press('Escape')
   await expect(p.locator('.preview')).toHaveCount(0)
-  await expect(p.locator('header').getByText('Undo').first()).toBeDisabled()
+  await expect(p.locator('main > header').getByRole('button', { name: 'Undo' })).toBeDisabled()
   await words(p, 'Find fits')
   await cat.press('Enter')
   await expect(p.locator('[role=gridcell]').first()).toContainText('C')
@@ -117,7 +117,7 @@ test('stop and late messages cannot write a revision', async ({ page: p }) => {
   await p.getByText('Stop', { exact: true }).click()
   await p.waitForTimeout(400)
   await expect(p.locator('.candidate')).toHaveCount(0)
-  await expect(p.locator('header').getByText('Undo').first()).toBeDisabled()
+  await expect(p.locator('main > header').getByRole('button', { name: 'Undo' })).toBeDisabled()
 })
 test('theme position, entry lock and inventory navigation', async ({ page: p }) => {
   await tiny(p)

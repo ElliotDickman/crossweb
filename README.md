@@ -7,6 +7,9 @@ A local American crossword editor for construction and native project files.
 Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address Vite prints. Keep the same address and browser profile to access saved projects.
 
 - Click a square to select it. Click it again or press Space to change direction. Type letters, use Tab and Shift+Tab for entries, and press Escape to reach File. F6 focuses the side pane. Use Shift+F10 for cell tools.
+- The side pane shows the Across and Down patterns and clues. The underline marks the selected square. Select a pattern to change direction or select either clue to edit it. Drag the divider to resize the pane. The toolbar pane button and View → Side pane toggle it. This browser remembers the width and visibility.
+- The Words menu can move to the next incomplete entry, isolated blank or grid issue. An isolated blank has no blank neighbor above, below, left or right. Grid issues include short runs, separate areas and clues marked for review. Select a status-line count for details. Fill percentage counts letters and rebuses once per open square.
+- Locked letters are bold on a faint gray background in the editor. Author shading and selection colors take precedence. Print output excludes lock indicators.
 - On a phone, tap an open square to type. Tap the active square again or tap Across or Down to change direction. Tap Done to close the keyboard. Tap Keyboard to resume.
 - Pinch the grid or tap + and − to zoom. Drag with one finger to pan when Block tool is off. Tap Fit to restore the grid size.
 - Use Period for a symmetric block or turn on Block tool and drag. Shift+arrows or drag selects a rectangle. Edit contains other selection and region commands. Copy and Paste preserve grid cells and style within the editor. Copy text gives a plain representation. A dot is a blank and a hash is a block in copied text. Paste text into open squares, using one line along the entry or multiple lines by row.
@@ -14,6 +17,8 @@ Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address 
 - File → Save a copy creates a named local project. File → Download project saves portable JSON with the `.crossweb` extension. Use File → Open to load it into a separate project. Browser storage can be cleared. Keep a downloaded copy outside the browser.
 
 ## Optional account and online puzzles
+
+Select the cloud and save status in the header to open Online puzzles. The account icon shows your initials when signed in. Both actions are also available under File.
 
 Use File → Account to register with email or sign in. Signing in leaves existing puzzles local. File → Online puzzles → Save online links only the active project to your account. The online copy includes the puzzle, author, notes and clues. Imported source files, local history, lists, clue bank and publication contacts stay on the device. Signing out leaves local copies available in that browser.
 

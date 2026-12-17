@@ -1,7 +1,19 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { create, edit, scan, blocks, Conflict, paste, reshape, region, partners } from '../src/model.ts'
+import {
+  nextGap,
+  nextIncomplete,
+  create,
+  edit,
+  scan,
+  blocks,
+  Conflict,
+  paste,
+  reshape,
+  region,
+  partners,
+} from '../src/model.ts'
 import { grids } from '../fixtures/grids.mjs'
 const expected = JSON.parse(readFileSync('fixtures/expected.json')).tiny
 function fixture(g) {
@@ -101,4 +113,14 @@ test('symmetry and rotation', () => {
   )
   assert.equal(q.entries[0].answer.join(''), 'TAC')
   assert.equal(q.entries.find((e) => e.id === 1).dir, 'down')
+})
+
+test('skip complete entries, wrap at the last entry and respect row edges for isolated blanks', () => {
+  const p = fixture(['AB.', 'CDE', 'FGH'])
+  assert.equal(nextGap(p, 8), 2)
+  assert.deepEqual(nextIncomplete(p, 0), { index: 2, dir: 'down' })
+  assert.deepEqual(nextIncomplete(p, p.entries.length - 1), { index: 2, dir: 'across' })
+  assert.equal(nextGap(fixture(['...', '...', '...']), 0), undefined)
+  assert.equal(nextIncomplete(fixture(['ABC', 'DEF', 'GHI'])), undefined)
+  assert.equal(nextGap(fixture(['AB.', '.DE', 'FGH']), 8), 2)
 })

@@ -1,0 +1,30 @@
+const paths = {
+  undo: 'M8 4 3 9l5 5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'm16 4 5 5-5 5m4-5H10a6 6 0 0 0 0 12h3',
+  tool: 'M4 4h16v16H4z',
+  lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 15v2',
+  unlock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0M12 15v2',
+  editClue: 'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4',
+  zoomOut: 'M5 12h14',
+  zoomIn: 'M5 12h14M12 5v14',
+  pane: 'M3 4h18v16H3zM14 4v16',
+  online: 'M7 19a5 5 0 1 1 0-10 6 6 0 0 1 11.7 1.5A4.3 4.3 0 0 1 18 19Z',
+  account: 'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0',
+}
+export function Icon({ name }: { name: keyof typeof paths }) {
+  return (
+    <svg
+      width="17"
+      height="17"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill={name === 'tool' ? 'currentColor' : 'none'}
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d={paths[name]} />
+    </svg>
+  )
+}

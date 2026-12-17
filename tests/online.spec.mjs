@@ -78,7 +78,7 @@ test('opt in, offline edits, resume, conflict, copy, reopen and remove', async (
   const cell = (i) => page.getByRole('gridcell').nth(i)
   await cell(0).press('A')
   await expect(page.getByRole('status')).toHaveText('Saved on this device')
-  await file(page, 'Online puzzles')
+  await button(page, 'Open online puzzles').click()
   await expect(page.getByText('No online puzzles.')).toBeVisible()
   expect(records).toHaveLength(0)
   await button(page, 'Save online').click()
@@ -100,10 +100,27 @@ test('opt in, offline edits, resume, conflict, copy, reopen and remove', async (
   await button(page, 'Save a new online copy').click()
   await expect(page.locator('.cloud-row')).toHaveCount(2)
   expect(records[1].puzzle.cells[2].token).toBe('C')
+  // Hold the local link lookup until the online list has already loaded.
+  await page.evaluate(() => {
+    const read = IDBObjectStore.prototype.get
+    IDBObjectStore.prototype.get = function (key) {
+      if (this.name === 'resources' && String(key).startsWith('online:')) {
+        IDBObjectStore.prototype.get = read
+        this.transaction.addEventListener('complete', (event) => {
+          event.stopImmediatePropagation()
+          window.releaseLink = () => this.transaction.oncomplete(event)
+        })
+      }
+      return read.call(this, key)
+    }
+  })
   await page.locator('.cloud-row button').first().click()
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await expect(cell(2)).not.toContainText('C')
   await file(page, 'Online puzzles')
+  await page.waitForFunction(() => !!window.releaseLink)
+  await expect(button(page, 'Remove').first()).toBeDisabled()
+  await page.evaluate(() => window.releaseLink())
   page.once('dialog', (d) => d.accept())
   await button(page, 'Remove').first().click()
   await expect(page.locator('.cloud-row')).toHaveCount(1)
