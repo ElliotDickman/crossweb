@@ -23,7 +23,7 @@ P7 | Layout, profiles and packages | 7 | PDF | sunday | manual Gate 7 and profil
 M8 | Offline, accessibility, performance, parity | 8 | integration | all | offline shell and favicon, manual release matrix and manual audit | B three engines and offline, manual release gates open
 U1 | Optional email account | Post-8 | Account, auth | account.spec, live Neon main | sign up, retrieve session, reload, sign out, sign in, preserve local edits | Live Chromium, verification email and deployed origin open
 U2 | Google sign-in | Post-8 | Account, auth, main | online.spec | provider redirect, callback, restore session | Live redirect, simulated return, production credentials and consent open
-U3 | Private online puzzles | Post-8 | Online, cloud, api/puzzles, db/puzzles | online.spec, Neon main | save, open, edit, retry, conflict, copy, remove, isolation | Live Chromium plus simulated offline and conflict tests, Vercel function deployment open
+U3 | Private online puzzles | Post-8 | Online, cloud, api/puzzles, db/puzzles | api-build.test, online.spec, Neon main | packaged function startup, save, open, edit, retry, conflict, copy, remove, isolation | Local Vercel builder, live Chromium plus simulated offline and conflict tests, production retest open
 
 See docs/release.md for the manual matrix and timing probe. See docs/formats.md for external checks.
 

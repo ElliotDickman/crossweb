@@ -1,5 +1,7 @@
 # Stage 8 handoff
 
+On 2026-12-17 the deployed puzzle list returned HTTP 500 before authentication. Locally, @vercel/node 41.0.2 emitted JavaScript that imported missing native.ts and model.ts files. Keep rewriteRelativeImportExtensions enabled in tsconfig.json. The rebuilt handler returns 401 without credentials. tests/api-build.test.mjs checks startup without Vite. After the next deployment, check /api/puzzles?offset=0 for 401 when signed out, then sign in and open File → Online puzzles to verify the production database connection. No interface text changed.
+
 Cloud integration passed typecheck, catalog lint, production build, 27 unit tests and 99 Playwright checks (53.9 seconds). The two database connection strings were absent from the built JavaScript.
 
 See README for local and Vercel settings. Neon main has managed Auth and the private table from db/puzzles.sql. The live localhost Chromium checks used one test account for email registration and two more for cloud isolation. The generated accounts remain signed out. Email verification was off. The cloud test saved, edited, reopened and removed its test puzzle. The second account could neither list nor access it. A stale update returned 409. Routine Playwright runs mock sign-in and storage. The live Google flow reached Google with the shared client. Consent and production callbacks remain open. Vercel project access returned 403. No deployment was made.
