@@ -1,3 +1,4 @@
+import { Appearance, useAppearance } from './Appearance'
 import { Icon } from './Icon'
 import { useGridTouch } from './gridTouch'
 import { Account } from './Account'
@@ -152,6 +153,7 @@ function App() {
     suggest(undefined)
     focus()
   }
+  const appearance = useAppearance()
   const [keys, setKeys] = useState(readKeys)
   const [allCaps, setAllCaps] = useState(() => {
     try {
@@ -305,6 +307,7 @@ function App() {
     })
   }
   function close() {
+    appearance.setPreview(undefined)
     setReturnOnline(false)
     setMenu(undefined)
     setDialog(undefined)
@@ -376,7 +379,9 @@ function App() {
     if (dialog) {
       modal.current?.showModal()
       modal.current
-        ?.querySelector<HTMLElement>('input:not([type=hidden]),textarea,select,button:enabled')
+        ?.querySelector<HTMLElement>(
+          dialog === 'theme' ? 'input:checked' : 'input:not([type=hidden]),textarea,select,button:enabled',
+        )
         ?.focus({ preventScroll: true })
     } else if (modal.current?.open) {
       modal.current.close()
@@ -563,6 +568,7 @@ function App() {
       'editor',
       'blank',
       'solution',
+      'theme',
       'allCaps',
       'pane',
       'focusPane',
@@ -945,6 +951,10 @@ function App() {
     const dest = (Number(value('row')) - 1) * w + Number(value('col')) - 1
     const title = value('title')
     switch (dialog) {
+      case 'theme':
+        appearance.save()
+        close()
+        break
       case 'puz':
       case 'xml':
         try {
@@ -1114,6 +1124,7 @@ function App() {
         onClick={() => command(k)}
       >
         {t[k]}
+        {k === 'theme' && <kbd>{t[appearance.current]}</kbd>}
         {hints[k] && <kbd>{hints[k]}</kbd>}
       </button>
     )
@@ -1166,6 +1177,8 @@ function App() {
       )
     }
     switch (k) {
+      case 'theme':
+        return <Appearance {...appearance} />
       case 'copyText':
         return (
           <textarea
@@ -1823,6 +1836,7 @@ function App() {
                       className={[
                         c.block ? 'black' : '',
                         c.circle ? 'circle' : '',
+                        !c.block && (c.ink || c.numberInk || c.shade) ? 'custom-color' : '',
                         editing && !marked.size && e?.at.includes(j) ? 'run' : '',
                         editing && active ? 'active' : '',
                         inRegion ? 'region' : '',

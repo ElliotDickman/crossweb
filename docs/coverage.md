@@ -11,6 +11,7 @@ G1 | Number, cross, warn, reflect | 1 | model | tiny, rectangle | grid invariant
 L1 | Protect cells, spans and pattern | 1 | model | locked | Gate 1 mirrored edit, locked paste | B, pattern unit tests
 C1 | Match and recover clues | 1 | model | split | Gate 1 renumber and undo, retrieve clue | B
 E1 | Menus, keyboard, panes, views | 1 | main | styles, rebus | keyboard, pane, views, manual Mac | B, Mac open
+E8 | Editor themes | Post-8 | Appearance, main, style | partial 15×15 | six palettes, System, preview, cancel, reload, narrow window, print | B in Chrome, physical devices and VoiceOver open
 E7 | Online save dialog | Post-8 | Online, main, Account | simulated account | header action, sign-in prompt, current grid, save confirmation and linked copy | B in Chrome with simulated data, live account and VoiceOver open
 E6 | Tab order within Across and Down | 1 | main | blank 15×15 | gate.spec covers next, previous, and wrap between directions | I, browser run pending
 E5 | Inline clue style | Post-8 | Clues, clueFormat, main | 15×15 | overlapping bold and italic, edit, Enter, reload | B in Chrome, VoiceOver open

@@ -1,5 +1,9 @@
 # Issue 9 review
 
+## Editor themes · 2026-12-18
+
+Theme names an editor appearance setting in View. System, Classic, Ink, Paper, Sage, Midnight and Neon are option names. Paper reuses the existing label. Reviewed the menu and radio group in Chrome. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 CB7649C1F1A288E920547AB1C45EAF9F0AE01B5B3D7D31585ADDC69F1A425314.
+
 ## Online puzzles · 2026-12-18
 
 Save online opens the account and puzzle preview. The same action inside the dialog starts automatic saving. Current puzzle identifies the linked record. Reviewed the first save, copy destination and signed-out prompt with simulated account data. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 2F13C38253933A90DFF4E17F932590BCE3CA500ACF2ADE0C95FAE57A9E5F36EA.
