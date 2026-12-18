@@ -156,6 +156,7 @@ export const t = {
   link: 'Link entry',
   showAnswer: 'Show answers',
   missingClue: 'Missing clue',
+  highlightMissing: 'Highlight missing clues',
   duplicateAnswer: 'Repeated answer',
   unresolved: 'Missing link',
   mismatch: 'Symmetry',

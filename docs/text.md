@@ -1,5 +1,9 @@
 # Issue 9 review
 
+## Missing clues · 2026-12-18
+
+Highlight missing clues uses Highlight as a verb. The View toggle exposes its state through aria-pressed. Checked the label and effect in Chrome. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 CE36CD53F19C104CA957292EC74F65A4C23DF133FEABDEEA6ED9FD6999D524F3.
+
 ## Words and clues · 2026-12-18
 
 Both refers to the adjacent Words and Clues options. Words and clues names the View command and identifies the combined filter. Checked the pane in Chrome. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 253D09711672567D4F0DF91CFA731DADB912184C6A3CAD529638FDF6ABE74615.

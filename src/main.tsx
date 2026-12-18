@@ -80,11 +80,16 @@ function readPane() {
       value.width >= 210 &&
       value.width <= 600
     )
-      return { open: value.open as boolean, width: value.width as number, combined: value.combined === true }
+      return {
+        open: value.open as boolean,
+        width: value.width as number,
+        combined: value.combined === true,
+        highlightMissing: value.highlightMissing === true,
+      }
   } catch {
     /* Use defaults if storage is unavailable. */
   }
-  return { open: true, width: 290, combined: false }
+  return { open: true, width: 290, combined: false, highlightMissing: false }
 }
 const shortcuts: Partial<Record<Command, string>> = {
   undo: t.undoHint,
@@ -574,6 +579,7 @@ function App() {
       'pane',
       'focusPane',
       'combined',
+      'highlightMissing',
       'second',
       'zoomIn',
       'zoomOut',
@@ -720,6 +726,9 @@ function App() {
         break
       case 'pane':
         setPane(!pane)
+        break
+      case 'highlightMissing':
+        setLayout((prev) => ({ ...prev, highlightMissing: !prev.highlightMissing }))
         break
       case 'combined':
         setLayout({ ...layout, open: true, combined: !showCombined })
@@ -1113,22 +1122,22 @@ function App() {
     )
   }
   function commandButton(k: Command, label = t[k]) {
-    const pressed =
-      k === 'tool'
-        ? tool
-        : k === view ||
-            (!combined && k === tab) ||
-            (k === 'pane' && pane) ||
-            (k === 'second' && second && !combined)
-          ? true
-          : undefined
+    const toggles: Partial<Record<Command, boolean>> = {
+      tool,
+      allCaps,
+      combined: showCombined,
+      highlightMissing: layout.highlightMissing,
+      pane,
+      second: second && !combined,
+    }
+    const pressed = toggles[k] ?? (k === view || (!combined && k === tab) ? true : undefined)
     return (
       <button
         type="button"
         key={k}
         data-command={k}
         disabled={disabled(k)}
-        aria-pressed={k === 'allCaps' ? allCaps : k === 'combined' ? showCombined : pressed}
+        aria-pressed={pressed}
         title={k === 'combined' ? t.combined : undefined}
         onClick={() => command(k)}
       >
@@ -1610,7 +1619,12 @@ function App() {
         </div>
         <div className={paired ? 'paired-results' : 'entry-results'}>
           {matches.map(({ entry: a, name, value }) => paired ? (
-            <div key={a.id} className="word-clue" ref={a === e ? activeRow : undefined}>
+            <div
+              key={a.id}
+              className="word-clue"
+              data-missing-clue={!a.clue || undefined}
+              ref={a === e ? activeRow : undefined}
+            >
               <button className="word-line" aria-current={a === e} onClick={() => go(a.at[0], a.dir)}>
                 <strong>{name}</strong>
                 <span>{value}</span>
@@ -1618,7 +1632,12 @@ function App() {
               {clueButton(a)}
             </div>
           ) : (
-            <button key={a.id} aria-current={a === e} onClick={() => go(a.at[0], a.dir)}>
+            <button
+              key={a.id}
+              data-missing-clue={!a.clue || undefined}
+              aria-current={a === e}
+              onClick={() => go(a.at[0], a.dir)}
+            >
               <small>{name}</small>
               <span>{k === 'clues' ? <Rich entry={a} /> : view === 'blank' ? '' : value}</span>
             </button>
@@ -2026,6 +2045,7 @@ function App() {
             />
             <aside
               style={{ width: side }}
+              data-highlight-missing={layout.highlightMissing || undefined}
               onKeyDown={(ev) => {
                 if (ev.key === 'Escape' || ev.key === 'F6') {
                   ev.preventDefault()
@@ -2041,7 +2061,7 @@ function App() {
                     if (!hit) return null
                     const a = p.entries[hit.slot]
                     return (
-                      <div key={d} className="cross-entry">
+                      <div key={d} className="cross-entry" data-missing-clue={!a.clue || undefined}>
                         <button className="cross-line" aria-current={a === e} onClick={() => go(i, d)}>
                           <strong>{entryName(a)}</strong>
                           {view !== 'blank' && (

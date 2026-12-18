@@ -380,7 +380,7 @@ export function Clues({ mode, p, slot, entryName, showFill, go, apply, leave }: 
           {p.entries
             .filter((a) => a.clue.toLowerCase().includes(filter.toLowerCase()))
             .map((a) => (
-              <section key={a.id}>
+              <section key={a.id} data-missing-clue={!a.clue || undefined}>
                 <button onClick={() => go(a.at[0], a)}>
                   {entryName(a)} · <Rich entry={a} /> {references(p, a, entryName)}{' '}
                   {show && showFill(a.answer.join(''))}
