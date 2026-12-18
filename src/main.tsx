@@ -97,6 +97,11 @@ const shortcuts: Partial<Record<Command, string>> = {
   copy: t.copyKey,
   cut: t.cutKey,
   paste: t.pasteKey,
+  lock: t.lockKey,
+  unlock: t.lockKey,
+  lockEntry: t.lockEntryKey,
+  unlockEntry: t.lockEntryKey,
+  all: t.allKey,
 }
 const name = (p: Project) => p.title || t.untitled
 const patternToken = (v: string) => (v.length > 1 ? '[' + v + ']' : v || '·')
@@ -181,6 +186,7 @@ function App() {
     e: Entry | undefined = slot === undefined ? undefined : p.entries[slot]
   const [selection, select] = useState<number[]>([]),
     selected = selection.length ? selection : [i]
+  const marked = useMemo(() => new Set(selection.length > 1 ? selection : []), [selection])
   const [view, setView] = useState<View>('editor'),
     editing = view === 'editor'
   const [layout, setLayout] = useState(readPane)
@@ -835,7 +841,11 @@ function App() {
     const key = ev.key,
       mod = ev.ctrlKey || ev.metaKey
     if (mod) {
-      if (key.toLowerCase() === 'z' && editing) command(ev.shiftKey ? 'redo' : 'undo')
+      const letter = key.toLowerCase()
+      if (letter === 'z' && editing) command(ev.shiftKey ? 'redo' : 'undo')
+      else if (letter === 'l' && ev.shiftKey) command(e?.locked ? 'unlockEntry' : 'lockEntry')
+      else if (letter === 'l') command(selected.every((j) => p.cells[j].locked) ? 'unlock' : 'lock')
+      else if (letter === 'a' && !ev.shiftKey) command('all')
       else return
     } else if (key === 'F6') command('focusPane')
     else if (key === 'Escape') {
@@ -1742,6 +1752,7 @@ function App() {
                       editing && suggestion?.tokens[j] !== undefined && suggestion.tokens[j] !== c.token
                         ? showFill(suggestion.tokens[j])
                         : original
+                  const inRegion = editing && marked.has(j)
                   const label = [
                     coord(j, w),
                     active && e ? entryName(e) : number,
@@ -1762,8 +1773,13 @@ function App() {
                       className={[
                         c.block ? 'black' : '',
                         c.circle ? 'circle' : '',
-                        editing && e?.at.includes(j) ? 'run' : '',
+                        editing && !marked.size && e?.at.includes(j) ? 'run' : '',
                         editing && active ? 'active' : '',
+                        inRegion ? 'region' : '',
+                        inRegion && (j < w || !marked.has(j - w)) ? 'edge-t' : '',
+                        inRegion && ((j + 1) % w === 0 || !marked.has(j + 1)) ? 'edge-r' : '',
+                        inRegion && (j + w >= p.cells.length || !marked.has(j + w)) ? 'edge-b' : '',
+                        inRegion && (j % w === 0 || !marked.has(j - 1)) ? 'edge-l' : '',
                         editing && locked ? 'locked' : '',
                         editing &&
                         (preview.has(j) ||
@@ -2011,7 +2027,10 @@ function App() {
             ? t[message]
             : ws.dirty && ws.status !== 'saving'
               ? t[ws.status]
-              : (cloud.link && cloud.error) || coord(i, w) + ' · ' + t[dir]}
+              : (cloud.link && cloud.error) ||
+                [coord(i, w), t[dir], selection.length > 1 && selection.length + ' ' + t.selectedCells]
+                  .filter(Boolean)
+                  .join(' · ')}
         </span>
         {conflict !== undefined && <button onClick={() => go(conflict)}>{t.go}</button>}
         {ws.dirty && ws.status !== 'saving' && commandButton('download')}

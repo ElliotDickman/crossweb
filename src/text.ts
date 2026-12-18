@@ -377,5 +377,9 @@ export const t = {
   cutKey: '⌘X',
   copyKey: '⌘C',
   pasteKey: '⌘V',
+  lockKey: '⌘L',
+  lockEntryKey: '⇧⌘L',
+  allKey: '⌘A',
+  selectedCells: 'cells selected',
   position: (row: number, col: number) => `Row ${row}, column ${col}`,
 }
