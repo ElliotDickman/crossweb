@@ -329,6 +329,8 @@ export const t = {
   editor: 'Editor',
   pane: 'Side pane',
   second: 'Second pane',
+  combined: 'Words and clues',
+  both: 'Both',
   zoomIn: 'Zoom in',
   zoomOut: 'Zoom out',
   fit: 'Fit grid',

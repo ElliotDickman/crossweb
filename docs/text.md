@@ -1,5 +1,9 @@
 # Issue 9 review
 
+## Words and clues · 2026-12-18
+
+Both refers to the adjacent Words and Clues options. Words and clues names the View command and identifies the combined filter. Checked the pane in Chrome. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 253D09711672567D4F0DF91CFA731DADB912184C6A3CAD529638FDF6ABE74615.
+
 ## Editor themes · 2026-12-18
 
 Theme names an editor appearance setting in View. System, Classic, Ink, Paper, Sage, Midnight and Neon are option names. Paper reuses the existing label. Reviewed the menu and radio group in Chrome. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 CB7649C1F1A288E920547AB1C45EAF9F0AE01B5B3D7D31585ADDC69F1A425314.

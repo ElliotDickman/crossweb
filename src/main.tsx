@@ -80,11 +80,11 @@ function readPane() {
       value.width >= 210 &&
       value.width <= 600
     )
-      return { open: value.open as boolean, width: value.width as number }
+      return { open: value.open as boolean, width: value.width as number, combined: value.combined === true }
   } catch {
     /* Use defaults if storage is unavailable. */
   }
-  return { open: true, width: 290 }
+  return { open: true, width: 290, combined: false }
 }
 const shortcuts: Partial<Record<Command, string>> = {
   undo: t.undoHint,
@@ -195,7 +195,8 @@ function App() {
   const [view, setView] = useState<View>('editor'),
     editing = view === 'editor'
   const [layout, setLayout] = useState(readPane)
-  const { open: pane, width: side } = layout
+  const { open: pane, width: side, combined } = layout
+  const showCombined = combined && pane && !mode
   const setPane = (open: boolean) => setLayout((prev) => ({ ...prev, open }))
   const setSide = (width: number) => setLayout((prev) => ({ ...prev, width: Math.round(width) }))
   useEffect(() => {
@@ -572,6 +573,7 @@ function App() {
       'allCaps',
       'pane',
       'focusPane',
+      'combined',
       'second',
       'zoomIn',
       'zoomOut',
@@ -636,7 +638,7 @@ function App() {
       focusGrid.current = false
       return
     }
-    if (['words', 'clues', 'blank', 'solution', 'pane', 'new', 'open'].includes(k)) {
+    if (['words', 'clues', 'combined', 'second', 'blank', 'solution', 'pane', 'new', 'open'].includes(k)) {
       setMode(undefined)
       suggest(undefined)
     }
@@ -719,9 +721,12 @@ function App() {
       case 'pane':
         setPane(!pane)
         break
+      case 'combined':
+        setLayout({ ...layout, open: true, combined: !showCombined })
+        break
       case 'second':
-        setSecond(!second)
-        setPane(true)
+        setSecond(combined || !second)
+        setLayout({ ...layout, open: true, combined: false })
         break
       case 'zoomIn':
         setZoom(Math.min(5, zoom * 1.2))
@@ -735,7 +740,7 @@ function App() {
       case 'words':
       case 'clues':
         setTab(k)
-        setPane(true)
+        setLayout({ ...layout, open: true, combined: false })
         break
       case 'cell':
         go(i)
@@ -1107,11 +1112,14 @@ function App() {
       </button>
     )
   }
-  function commandButton(k: Command) {
+  function commandButton(k: Command, label = t[k]) {
     const pressed =
       k === 'tool'
         ? tool
-        : k === view || k === tab || (k === 'pane' && pane) || (k === 'second' && second)
+        : k === view ||
+            (!combined && k === tab) ||
+            (k === 'pane' && pane) ||
+            (k === 'second' && second && !combined)
           ? true
           : undefined
     return (
@@ -1120,10 +1128,11 @@ function App() {
         key={k}
         data-command={k}
         disabled={disabled(k)}
-        aria-pressed={k === 'allCaps' ? allCaps : pressed}
+        aria-pressed={k === 'allCaps' ? allCaps : k === 'combined' ? showCombined : pressed}
+        title={k === 'combined' ? t.combined : undefined}
         onClick={() => command(k)}
       >
-        {t[k]}
+        {label}
         {k === 'theme' && <kbd>{t[appearance.current]}</kbd>}
         {hints[k] && <kbd>{hints[k]}</kbd>}
       </button>
@@ -1504,25 +1513,76 @@ function App() {
         'blocks',
         'openCells',
       ].includes(dialog))
-  const [filters, setFilters] = useState({ words: '', clues: '' })
-  function entries(k: 'words' | 'clues') {
+  const [filters, setFilters] = useState({ words: '', clues: '', combined: '' })
+  const activeRow = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (showCombined && (!filters.combined || clueEdit || focusGrid.current))
+      activeRow.current?.scrollIntoView({ block: 'nearest' })
+  }, [showCombined, e?.id, clueEdit, filters.combined, loading])
+  function clueButton(a: Entry) {
+    return editing && clueEdit === a.id ? (
+      <ClueEditor
+        label={[t.editClue, entryName(a)].join(' ')}
+        draft={draft}
+        update={setDraft}
+        finish={(save) => {
+          setClueEdit(undefined)
+          if (save) saveClue(a)
+          focus()
+        }}
+      />
+    ) : (
+      <button
+        className="cross-clue"
+        aria-label={[t.editClue, entryName(a), a.clue].join(' ')}
+        disabled={!editing}
+        onClick={() => {
+          if (!a.at.includes(i)) go(a.at[0], a.dir)
+          else setDirection(a.dir)
+          focusGrid.current = false
+          setDraft(a)
+          setClueEdit(a.id)
+        }}
+      >
+        {a.review && <small>{t.review} · </small>}
+        {a.clue ? (
+          <span className={editing && a.editorial?.privateMark ? 'highlight' : ''}>
+            <Rich entry={a} /> {references(p, a, entryName)}
+          </span>
+        ) : (
+          t.editClue
+        )}
+      </button>
+    )
+  }
+  function entries(k: 'words' | 'clues' | 'combined') {
+    const paired = k === 'combined'
     const query = filters[k].trim().toLowerCase()
     const address = query.match(/^(\d+)\s*(a|across|d|down)$/)
     const target = address && [address[1], address[2][0] === 'a' ? t.across : t.down].join(' ')
     const matches: { entry: Entry; name: string; value: string }[] = []
-    for (const entry of p.entries) {
+    const ordered = paired
+      ? [...p.entries.filter((a) => a.dir === 'across'), ...p.entries.filter((a) => a.dir === 'down')]
+      : p.entries
+    for (const entry of ordered) {
       const name = entryName(entry)
-      const value = k === 'clues' ? entry.clue : pattern(entry)
+      const value = k === 'clues' ? entry.clue : paired && view === 'blank' ? '' : pattern(entry)
       if (name === target) matches.unshift({ entry, name, value })
-      else if (!query || value.toLowerCase().includes(query)) matches.push({ entry, name, value })
+      else if (
+        !query ||
+        value.toLowerCase().includes(query) ||
+        (paired && entry.clue.toLowerCase().includes(query))
+      ) {
+        matches.push({ entry, name, value })
+      }
     }
     return (
-      <section className="list" hidden={tab !== k && !second} key={k}>
+      <section className="list" data-list={k} hidden={!paired && tab !== k && !second} key={k}>
         <div className="entry-filter">
           <Icon name="filter" />
           <input
             aria-label={t.filter + ' ' + t[k]}
-            placeholder={t.filter + ' ' + t[k]}
+            placeholder={paired ? t.filter : t.filter + ' ' + t[k]}
             value={filters[k]}
             onChange={(ev) => setFilters({ ...filters, [k]: ev.target.value })}
             onKeyDown={(ev) => {
@@ -1548,8 +1608,16 @@ function App() {
             </button>
           )}
         </div>
-        <div className="entry-results">
-          {matches.map(({ entry: a, name, value }) => (
+        <div className={paired ? 'paired-results' : 'entry-results'}>
+          {matches.map(({ entry: a, name, value }) => paired ? (
+            <div key={a.id} className="word-clue" ref={a === e ? activeRow : undefined}>
+              <button className="word-line" aria-current={a === e} onClick={() => go(a.at[0], a.dir)}>
+                <strong>{name}</strong>
+                <span>{value}</span>
+              </button>
+              {clueButton(a)}
+            </div>
+          ) : (
             <button key={a.id} aria-current={a === e} onClick={() => go(a.at[0], a.dir)}>
               <small>{name}</small>
               <span>{k === 'clues' ? <Rich entry={a} /> : view === 'blank' ? '' : value}</span>
@@ -1965,67 +2033,39 @@ function App() {
                 }
               }}
             >
-              <section className="current">
-                {!e && <strong>{cell.block ? t.block : t.cell}</strong>}
-                {(['across', 'down'] as const).map((d) => {
-                  const hit = cross[d]
-                  if (!hit) return null
-                  const a = p.entries[hit.slot]
-                  return (
-                    <div key={d} className="cross-entry">
-                      <button className="cross-line" aria-current={a === e} onClick={() => go(i, d)}>
-                        <strong>{entryName(a)}</strong>
-                        {view !== 'blank' && (
-                          <span className="pattern">
-                            {a.answer.map((token, k) => {
-                              const part = showFill(patternToken(token))
-                              return k === hit.offset ? <mark key={k}>{part}</mark> : part
-                            })}
-                          </span>
-                        )}
-                        <small>
-                          {t.length} · {a.at.length}
-                        </small>
-                      </button>
-                      {editing && clueEdit === a.id ? (
-                        <ClueEditor
-                          label={[t.editClue, entryName(a)].join(' ')}
-                          draft={draft}
-                          update={setDraft}
-                          finish={(save) => {
-                            setClueEdit(undefined)
-                            if (save) saveClue(a)
-                            focus()
-                          }}
-                        />
-                      ) : (
-                        <button
-                          className="cross-clue"
-                          aria-label={[t.editClue, entryName(a), a.clue].join(' ')}
-                          disabled={!editing}
-                          onClick={() => {
-                            setDirection(d)
-                            setDraft(a)
-                            setClueEdit(a.id)
-                          }}
-                        >
-                          {a.review && <small>{t.review} · </small>}
-                          {a.clue ? (
-                            <span className={editing && a.editorial?.privateMark ? 'highlight' : ''}>
-                              <Rich entry={a} /> {references(p, a, entryName)}
+              {!showCombined && (
+                <section className="current">
+                  {!e && <strong>{cell.block ? t.block : t.cell}</strong>}
+                  {(['across', 'down'] as const).map((d) => {
+                    const hit = cross[d]
+                    if (!hit) return null
+                    const a = p.entries[hit.slot]
+                    return (
+                      <div key={d} className="cross-entry">
+                        <button className="cross-line" aria-current={a === e} onClick={() => go(i, d)}>
+                          <strong>{entryName(a)}</strong>
+                          {view !== 'blank' && (
+                            <span className="pattern">
+                              {a.answer.map((token, k) => {
+                                const part = showFill(patternToken(token))
+                                return k === hit.offset ? <mark key={k}>{part}</mark> : part
+                              })}
                             </span>
-                          ) : (
-                            t.editClue
                           )}
+                          <small>
+                            {t.length} · {a.at.length}
+                          </small>
                         </button>
-                      )}
-                    </div>
-                  )
-                })}
-              </section>
+                        {clueButton(a)}
+                      </div>
+                    )
+                  })}
+                </section>
+              )}
               <header>
                 {commandButton('words')}
                 {commandButton('clues')}
+                {commandButton('combined', t.both)}
               </header>
               {mode === 'proof' || mode === 'workshop' ? (
                 <Clues
@@ -2075,8 +2115,7 @@ function App() {
                 />
               ) : (
                 <div className="lists">
-                  {entries('words')}
-                  {entries('clues')}
+                  {combined ? entries('combined') : [entries('words'), entries('clues')]}
                 </div>
               )}
             </aside>

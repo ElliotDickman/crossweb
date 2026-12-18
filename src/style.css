@@ -492,6 +492,47 @@ aside header {
     min-height: 18px;
   }
 }
+.word-clue {
+  padding: 3px;
+  border-bottom: 1px solid var(--line);
+}
+.word-clue:has([aria-current='true']) {
+  background: var(--soft);
+  border-radius: 4px;
+}
+.word-clue .word-line,
+.word-clue .cross-clue {
+  display: flex;
+  text-align: left;
+  width: 100%;
+  padding: 3px 6px;
+  gap: 5px;
+}
+.word-line {
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-size: 12px;
+}
+.word-line strong {
+  min-width: 68px;
+}
+.word-line span {
+  font: 14px ui-monospace, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.word-clue .cross-clue {
+  max-height: none;
+  line-height: 1.35;
+}
+.word-clue .cross-clue:disabled {
+  color: var(--text);
+}
+.word-clue .cross-clue small {
+  flex: none;
+}
+.paired-results,
 .entry-results {
   overflow: auto;
   margin-top: 6px;
@@ -512,7 +553,7 @@ aside header {
   text-overflow: ellipsis;
   overflow: hidden;
 }
-.list:first-child span {
+.list[data-list='words'] .entry-results span {
   letter-spacing: 1px;
   font: 15px ui-monospace, monospace;
 }
@@ -1060,6 +1101,11 @@ button.active.down:focus {
   .current:has(.clue-editor) {
     max-height: 80%;
   }
+  .word-clue .word-line,
+  .word-clue .cross-clue {
+    min-height: 34px;
+    align-items: center;
+  }
   .current .cross-line {
     width: 59%;
   }
@@ -1068,7 +1114,7 @@ button.active.down:focus {
     white-space: nowrap;
     overflow: hidden;
   }
-  .cross-clue span {
+  .current .cross-clue span {
     overflow: hidden;
     text-overflow: ellipsis;
   }
