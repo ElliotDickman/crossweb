@@ -78,7 +78,7 @@ test('opt in, offline edits, resume, conflict, copy, reopen and remove', async (
   const cell = (i) => page.getByRole('gridcell').nth(i)
   await cell(0).press('A')
   await expect(page.getByRole('status')).toHaveText('Saved on this device')
-  await button(page, 'Open online puzzles').click()
+  await button(page, 'Save online').click()
   await expect(page.getByText('No online puzzles.')).toBeVisible()
   expect(records).toHaveLength(0)
   await button(page, 'Save online').click()

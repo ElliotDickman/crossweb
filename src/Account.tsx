@@ -3,7 +3,11 @@ import { t } from './text'
 
 type Action = 'signUp' | 'signIn' | 'verify' | 'signOut'
 
-export function Account({ close, dirty }: { close: () => void; dirty: boolean }) {
+export function Account({ close, dirty, onSignedIn }: {
+  close: () => void
+  dirty: boolean
+  onSignedIn?: () => void
+}) {
   const [action, setAction] = useState<Action>('signIn')
   const [email, setEmail] = useState('')
   const [busy, setBusy] = useState(true)
@@ -58,6 +62,7 @@ export function Account({ close, dirty }: { close: () => void; dirty: boolean })
         return
       }
       const signedIn = await session()
+      if (signedIn && action !== 'signOut') onSignedIn?.()
       if (signedIn === (action === 'signOut') && action !== 'verify') setError(t.accountFailed)
     } catch {
       setError(

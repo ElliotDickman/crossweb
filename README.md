@@ -21,7 +21,7 @@ Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address 
 
 ## Optional account and online puzzles
 
-Select the cloud and save status in the header to open Online puzzles. The account icon shows your initials when signed in. Both actions are also available under File.
+Select Save online in the header to review the puzzle and account. Confirm with Save online to start automatic saving. Select Saved online to see your saved puzzles and create a separate copy. The account icon shows your initials when signed in. Both actions are also available under File.
 
 Use File → Account to register with email or sign in. Signing in leaves existing puzzles local. File → Online puzzles → Save online links only the active project to your account. The online copy includes the puzzle, author, notes and clues. Imported source files, local history, lists, clue bank and publication contacts stay on the device. Signing out leaves local copies available in that browser.
 

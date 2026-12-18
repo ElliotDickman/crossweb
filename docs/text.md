@@ -1,5 +1,9 @@
 # Issue 9 review
 
+## Online puzzles · 2026-12-18
+
+Save online opens the account and puzzle preview. The same action inside the dialog starts automatic saving. Current puzzle identifies the linked record. Reviewed the first save, copy destination and signed-out prompt with simulated account data. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 2F13C38253933A90DFF4E17F932590BCE3CA500ACF2ADE0C95FAE57A9E5F36EA.
+
 ## Inline clues · 2026-12-18
 
 The inline editor reuses Bold, Italic, Clear style and Clue style. Bold and Italic indicate toggle state. Clear style removes both styles from the selected text or the entire clue. Same catalog revision as the entry filters. Manual Issue 9 and VoiceOver review remain open.

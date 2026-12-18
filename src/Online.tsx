@@ -3,6 +3,8 @@ import { key, problem, request, user, version, type Listing, type useOnline } fr
 import { localData } from './storage'
 import { decode } from './native'
 import type { Project } from './model'
+import type { useWorkspace } from './workspace'
+import { Icon } from './Icon'
 import { t } from './text'
 
 export function Online({
@@ -10,15 +12,15 @@ export function Online({
   open,
   close,
   account,
-  saved,
-  title,
+  localStatus,
+  project,
 }: {
   cloud: ReturnType<typeof useOnline>
   open: (p: Project, id: string) => void
   close: () => void
   account: () => void
-  saved: boolean
-  title: string
+  localStatus: ReturnType<typeof useWorkspace>['status']
+  project: Project
 }) {
   const [owner, setOwner] = useState('')
   const [email, setEmail] = useState('')
@@ -74,60 +76,92 @@ export function Online({
       if (await cloud.save(owner, copy)) await list()
     })
   }
+  const saved = localStatus === 'saved'
+  const otherAccount = owner && cloud.link && !linked
+  const issue = error || (otherAccount ? t.onlineOther : cloud.error)
+  const ready = linked && saved && !issue && cloud.status === t.onlineSaved
+  const canUpdate = !otherAccount && issue !== t.onlineConflict && issue !== t.onlineLarge
+  const canCopy = cloud.link && issue !== t.onlineLarge
+  const { width, height, cells } = project
+  const status = saved && linked && !issue ? cloud.status : t[localStatus]
   return (
-    <form onSubmit={(ev) => ev.preventDefault()}>
-      <h2 id="heading">{t.online}</h2>
-      {email && <small>{email}</small>}
-      {loading && <span role="status">{t.accountWait}</span>}
-      {(error || cloud.error) && <span role="alert">{error || cloud.error}</span>}
-      {error === t.onlineSignIn ? (
-        <button onClick={account}>{t.account}</button>
-      ) : (
-        error && (
-          <button disabled={busy} onClick={() => void run(list)}>
-            {t.onlineRetry}
-          </button>
-        )
-      )}
-      {owner && !error && (
-        <>
-          <strong>{title}</strong>
-          <small>{linked ? cloud.status : t.onlineAuto}</small>
-          {linked && cloud.error === t.onlineSignIn && <button onClick={account}>{t.account}</button>}
-          {(!cloud.link || linked) && (
-            <button disabled={busy || !saved} className="primary" onClick={() => save(false)}>
-              {t.saveOnline}
-            </button>
-          )}
-          {cloud.link && (
-            <button disabled={busy || !saved} onClick={() => save(true)}>
-              {t.onlineCopy}
-            </button>
-          )}
-          {!rows.length && !busy && <span>{t.onlineEmpty}</span>}
-          {rows.map((row) => (
-            <div className="cloud-row" key={row.id}>
-              <button disabled={busy} onClick={() => void run(() => load(row))}>
-                {row.title || t.untitled}
-                <br />
-                <small>{new Date(row.modified).toLocaleString()}</small>
-              </button>
-              <button disabled={busy} onClick={() => void run(() => remove(row))}>
-                {t.remove}
-              </button>
-            </div>
+    <form className="online-dialog" onSubmit={(ev) => ev.preventDefault()}>
+      <div className="online-heading">
+        <h2 id="heading"><Icon name="online" />{t.online}</h2>
+        {email && <small>{email}</small>}
+      </div>
+      <section className="online-current" aria-label={t.onlineCurrent}>
+        <svg viewBox={`0 0 ${width} ${height}`} aria-hidden="true">
+          {cells.map((cell, i) => (
+            <rect key={i} x={i % width} y={Math.floor(i / width)} width="1" height="1"
+              fill={cell.block ? 'currentColor' : 'white'} stroke="currentColor" strokeWidth=".06" />
           ))}
-          {more && (
-            <button disabled={busy} onClick={() => void run(() => list(rows.length))}>
-              {t.onlineMore}
-            </button>
-          )}
-        </>
+        </svg>
+        <div>
+          <strong>{project.title || t.untitled}</strong>
+          <small aria-live="polite">{width} × {height} · {status}</small>
+        </div>
+        {ready && <Icon name="check" />}
+      </section>
+      <div className="online-actions">
+        {issue && <div role="alert">{issue}</div>}
+        {loading && !cloud.status && <div role="status">{t.accountWait}</div>}
+        {error === t.onlineSignIn ? (
+          <button type="button" className="primary" onClick={account}>{t.signIn}</button>
+        ) : error ? (
+          <button type="button" disabled={busy} onClick={() => void run(list)}>{t.onlineRetry}</button>
+        ) : owner && (
+          <>
+            {(otherAccount || issue === t.onlineSignIn) && (
+              <button type="button" onClick={account}>{t.account}</button>
+            )}
+            {!issue && <small>{linked ? t.onlineLinked : t.onlineAuto}</small>}
+            {cloud.busy && !linked && cloud.status && <div role="status">{cloud.status}</div>}
+            {!ready && canUpdate && !cloud.busy && (
+              <button type="button" disabled={busy || !saved} className="primary" onClick={() => save(false)}>
+                <Icon name="upload" />{t.saveOnline}
+              </button>
+            )}
+            {canCopy && (
+              <button type="button" disabled={busy || !saved} className={canUpdate ? undefined : 'primary'}
+                aria-describedby="copy-hint" onClick={() => save(true)}>
+                {t.onlineCopy}
+              </button>
+            )}
+            {canCopy && <small id="copy-hint">{t.onlineCopyHint}</small>}
+          </>
+        )}
+      </div>
+      {owner && !error && (
+        <section className="online-library">
+          <h3>{t.onlineLibrary}</h3>
+          {!rows.length && !busy && <small>{t.onlineEmpty}</small>}
+          <div className="online-rows">
+            {rows.map((row) => (
+              <div className="cloud-row" key={row.id}>
+                <button type="button" disabled={busy} onClick={() => void run(() => load(row))}>
+                  {row.title || t.untitled}
+                  {linked && cloud.link?.id === row.id && <em>{t.onlineCurrent}</em>}
+                  <small>{new Date(row.modified).toLocaleString(undefined, {
+                    dateStyle: 'medium',
+                    timeStyle: 'short',
+                  })}</small>
+                </button>
+                <button type="button" disabled={busy} onClick={() => void run(() => remove(row))}>
+                  {t.remove}
+                </button>
+              </div>
+            ))}
+            {more && (
+              <button type="button" disabled={busy} onClick={() => void run(() => list(rows.length))}>
+                {t.onlineMore}
+              </button>
+            )}
+          </div>
+        </section>
       )}
       <footer>
-        <button type="button" onClick={close}>
-          {t.close}
-        </button>
+        <button type="button" onClick={close}>{t.close}</button>
       </footer>
     </form>
   )

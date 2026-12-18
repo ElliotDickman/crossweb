@@ -224,6 +224,7 @@ function App() {
     [preset, setPreset] = useState('15')
   const [initials, setInitials] = useState('')
   const accountOpen = dialog === 'account'
+  const [returnOnline, setReturnOnline] = useState(false)
   const cloud = useOnline(ws.id, ws.revision, p, ws.status === 'saved', accountOpen)
   useEffect(() => {
     if (
@@ -304,6 +305,7 @@ function App() {
     })
   }
   function close() {
+    setReturnOnline(false)
     setMenu(undefined)
     setDialog(undefined)
     setPending(undefined)
@@ -1612,21 +1614,26 @@ function App() {
           )
         })}
         <strong>{name(p)}</strong>
-        <span role="status" title={cloud.error || undefined}>
-          {import.meta.env.VITE_NEON_AUTH_URL ? (
+        {import.meta.env.VITE_NEON_AUTH_URL ? (
+          <span className="save-controls">
+            {!cloud.status && <span role="status">{t[ws.status]}</span>}
             <button
               className="cloud-link"
-              aria-label={t.manageOnline}
-              title={t.online}
+              title={cloud.error || t.manageOnline}
+              aria-haspopup="dialog"
               onClick={() => command('online')}
             >
-              <Icon name="online" />
-              {(ws.status === 'saved' && cloud.status) || t[ws.status]}
+              <Icon name={cloud.status ? 'online' : 'upload'} />
+              {cloud.status ? (
+                <span role="status">
+                  {ws.status !== 'saved' ? t[ws.status] : cloud.error ? t.onlineError : cloud.status}
+                </span>
+              ) : t.saveOnline}
             </button>
-          ) : (
-            t[ws.status]
-          )}
-        </span>
+          </span>
+        ) : (
+          <span role="status">{t[ws.status]}</span>
+        )}
         {import.meta.env.VITE_NEON_AUTH_URL && (
           <button
             className="account-link"
@@ -2114,14 +2121,21 @@ function App() {
       )}
       <dialog ref={modal} aria-labelledby="heading" onCancel={close}>
         {dialog === 'account' ? (
-          <Account close={close} dirty={ws.dirty} />
+          <Account
+            close={close}
+            dirty={ws.dirty}
+            onSignedIn={returnOnline ? () => command('online') : undefined}
+          />
         ) : dialog === 'online' ? (
           <Online
             close={close}
-            account={() => setDialog('account')}
+            account={() => {
+              setReturnOnline(true)
+              setDialog('account')
+            }}
             cloud={cloud}
-            title={name(p)}
-            saved={ws.status === 'saved'}
+            project={p}
+            localStatus={ws.status}
             open={(project, id) => openProject(project, undefined, undefined, id)}
           />
         ) : (
