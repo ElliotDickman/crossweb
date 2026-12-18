@@ -347,9 +347,8 @@ aside {
   min-width: 0;
   overflow: auto;
   scrollbar-width: none;
-  letter-spacing: 1px;
   font:
-    15px ui-monospace,
+    14px ui-monospace,
     monospace;
 }
 .pattern mark {
@@ -365,15 +364,53 @@ aside {
   max-height: 3.5em;
   overflow: auto;
 }
-textarea.cross-clue {
+.clue-editor {
+  min-width: 0;
+  font-size: 13px;
+}
+.clue-editor textarea {
   display: block;
   width: 100%;
-  resize: none;
+  height: auto;
+  line-height: 1.4;
+  resize: vertical;
+}
+dialog .clue-editor textarea {
+  height: 100px;
+}
+.clue-format {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding: 3px 0;
+}
+.clue-format button {
+  width: auto;
   padding: 4px 6px;
-  border: 1px solid var(--blue);
-  border-radius: 0;
-  line-height: 1.3;
-  max-height: none;
+}
+.clue-format .bold {
+  font-weight: 700;
+}
+.clue-format .italic {
+  font-style: italic;
+}
+.clue-format .reset {
+  margin-left: auto;
+}
+.clue-preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 5px 6px;
+  border-top: 1px solid var(--line);
+}
+.current:has(.clue-editor) {
+  max-height: 60%;
+}
+.cross-entry:has(.clue-editor) {
+  display: block;
+}
+.current .cross-entry:has(.clue-editor) .cross-line {
+  width: 100%;
 }
 .cross-clue:has(span) {
   align-items: baseline;
@@ -390,17 +427,61 @@ aside header {
   flex: 1;
 }
 .list:not([hidden]) {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   padding: 8px;
   min-width: 0;
   flex: 1;
 }
-.list > div {
+.entry-filter {
+  display: flex;
+  align-items: center;
+  padding-left: 7px;
+  border: 1px solid #b8bfc4;
+  border-radius: 4px;
+  color: #535d66;
+}
+.entry-filter:focus-within {
+  border-color: var(--blue);
+  box-shadow: inset 0 0 0 1px var(--blue);
+}
+.entry-filter input {
+  flex: 1;
+  color: #232527;
+  border: 0;
+  outline: none;
+  background: transparent;
+}
+.entry-filter small {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.entry-filter button {
+  display: grid;
+  place-items: center;
+  padding: 5px 7px;
+}
+@container (width < 190px) {
+  .entry-filter > svg {
+    display: none;
+  }
+  .entry-filter {
+    padding-left: 0;
+    flex-wrap: wrap;
+  }
+  .lists:has(.entry-filter small:not(:empty)) .entry-filter small {
+    order: 1;
+    width: 100%;
+    padding: 0 6px 4px;
+    min-height: 18px;
+  }
+}
+.entry-results {
   overflow: auto;
   margin-top: 6px;
 }
-.list button {
+.entry-results button {
   display: flex;
   text-align: left;
   width: 100%;
@@ -409,16 +490,27 @@ aside header {
   align-items: center;
   padding-block: 7px;
 }
-.list small {
+.entry-results small {
   min-width: 72px;
 }
-.list span {
+.entry-results span {
   text-overflow: ellipsis;
   overflow: hidden;
 }
 .list:first-child span {
-  letter-spacing: 2px;
-  font: 15px monospace;
+  letter-spacing: 1px;
+  font: 15px ui-monospace, monospace;
+}
+@container (width < 190px) {
+  .entry-results button {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+    padding: 5px 6px;
+  }
+  .entry-results small {
+    font-weight: 600;
+  }
 }
 dialog {
   border: 1px solid #aaa;
@@ -950,6 +1042,9 @@ button.active.down:focus {
     margin: 0;
     padding: 0;
   }
+  .current:has(.clue-editor) {
+    max-height: 80%;
+  }
   .current .cross-line {
     width: 59%;
   }
@@ -986,10 +1081,13 @@ button.active.down:focus {
     height: clamp(198px, calc(100cqh - 100vw - 146px), 52cqh);
     border-top: 1px solid var(--line);
   }
+  .entry-filter {
+    min-height: 44px;
+  }
   .list:not([hidden]) {
     padding: 5px;
   }
-  .list small {
+  .entry-results small {
     min-width: 60px;
   }
 }
@@ -1035,8 +1133,13 @@ button.active.down:focus {
     nav > span {
       display: none;
     }
-    .current {
+    .current:not(:has(.clue-editor)),
+    .current:has(.clue-editor) .cross-entry:not(:has(.clue-editor)),
+    .current:has(.clue-editor) ~ :is(header, .lists) {
       display: none;
+    }
+    .current:has(.clue-editor) {
+      max-height: 100%;
     }
     main > footer {
       font-size: 12px;

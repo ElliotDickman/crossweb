@@ -3,8 +3,9 @@ import type { Entry, Project, Edit } from './model'
 import { clueChanges, proof, references, replaceClues } from './proof'
 import { localData } from './storage'
 import { saveFile } from './native'
+import { activeStyle, editText, formatRange, type Draft } from './clueFormat'
 import { t } from './text'
-export function Rich({ entry: e }: { entry: Entry }) {
+export function Rich({ entry: e }: { entry: Draft }) {
   let start = 0
   const ranges = e.marks.map((m, i) => {
     const before = e.clue.slice(start, m.start)
@@ -25,6 +26,74 @@ export function Rich({ entry: e }: { entry: Entry }) {
       {ranges}
       {e.clue.slice(start)}
     </>
+  )
+}
+export function ClueEditor({ draft, update, label, finish }: {
+  draft: Draft
+  update: (next: Draft) => void
+  label: string
+  finish?: (save: boolean) => void
+}) {
+  const input = useRef<HTMLTextAreaElement>(null)
+  const [selection, select] = useState([0, 0])
+  const { clue, marks } = draft
+  const [start, end] = selection[0] === selection[1] ? [0, clue.length] : selection
+  function format(key: 'bold' | 'italic' | 'reset') {
+    const field = input.current!
+    const { selectionStart: a, selectionEnd: b } = field
+    update({ clue, marks: formatRange(marks, a === b ? 0 : a, a === b ? clue.length : b, key) })
+    field.focus()
+  }
+  return (
+    <div
+      className="clue-editor"
+      onBlur={(ev) => {
+        if (!ev.currentTarget.contains(ev.relatedTarget)) finish?.(true)
+      }}
+      onKeyDown={(ev) => {
+        if (ev.nativeEvent.isComposing) return
+        const key = ev.key.toLowerCase()
+        if ((ev.metaKey || ev.ctrlKey) && !ev.altKey && !ev.shiftKey && (key === 'b' || key === 'i')) {
+          ev.preventDefault()
+          format(key === 'b' ? 'bold' : 'italic')
+        } else if (finish && (ev.key === 'Escape' ||
+          (ev.target === input.current && ev.key === 'Enter' && !ev.shiftKey))) {
+          ev.preventDefault()
+          ev.stopPropagation()
+          finish(ev.key === 'Enter')
+        }
+      }}
+    >
+      <textarea
+        ref={input}
+        aria-label={label}
+        autoFocus={!!finish}
+        rows={2}
+        value={clue}
+        onFocus={(ev) => {
+          if (finish && !ev.currentTarget.parentElement?.contains(ev.relatedTarget))
+            ev.currentTarget.setSelectionRange(clue.length, clue.length)
+        }}
+        onSelect={(ev) => select([ev.currentTarget.selectionStart, ev.currentTarget.selectionEnd])}
+        onChange={(ev) => update(editText(draft, ev.target.value))}
+      />
+      <div className="clue-format" role="group" aria-label={t.formatting}>
+        {(['bold', 'italic', 'reset'] as const).map((key) => (
+          <button
+            key={key}
+            type="button"
+            className={key}
+            disabled={!clue || (key === 'reset' && !marks.length)}
+            aria-pressed={key === 'reset' ? undefined : activeStyle(marks, start, end, key)}
+            onMouseDown={(ev) => ev.preventDefault()}
+            onClick={() => format(key)}
+          >
+            {t[key]}
+          </button>
+        ))}
+      </div>
+      {!!marks.length && <div className="clue-preview"><Rich entry={draft} /></div>}
+    </div>
   )
 }
 type RecordClue = { clue: string; answer: string; source: string; date: string; uses: number }
@@ -52,7 +121,6 @@ export function Clues({ mode, p, slot, entryName, showFill, go, apply, leave }: 
     [failed, fail] = useState(false)
   const [text, setText] = useState(e?.clue ?? ''),
     [marks, style] = useState(e?.marks ?? [])
-  const input = useRef<HTMLTextAreaElement>(null)
   useEffect(() => {
     document.getElementById('clue-pane')?.focus()
     localData<RecordClue[]>('bank')
@@ -66,27 +134,6 @@ export function Clues({ mode, p, slot, entryName, showFill, go, apply, leave }: 
   function update(rows: RecordClue[]) {
     store(rows)
     localData('bank', rows).catch(() => fail(true))
-  }
-  function mark(bold: boolean) {
-    const el = input.current!,
-      a = el.selectionStart,
-      b = el.selectionEnd
-    const start = a === b ? 0 : a,
-      end = a === b ? text.length : b
-    if (end <= start) return
-    const old = marks.find((m) => m.start === start && m.end === end)
-    const range = {
-      start,
-      end,
-      bold: bold ? !old?.bold : !!old?.bold,
-      italic: bold ? !!old?.italic : !old?.italic,
-    }
-    style(
-      [
-        ...marks.filter((m) => m.end <= start || m.start >= end),
-        ...(range.bold || range.italic ? [range] : []),
-      ].sort((x, y) => x.start - y.start),
-    )
   }
   let changes
   try {
@@ -169,26 +216,14 @@ export function Clues({ mode, p, slot, entryName, showFill, go, apply, leave }: 
                 })
               }}
             >
-              <textarea
-                aria-label={t.clue}
-                ref={input}
-                value={text}
-                onChange={(ev) => {
-                  setText(ev.target.value)
-                  style([])
+              <ClueEditor
+                label={t.clue}
+                draft={{ clue: text, marks }}
+                update={(next) => {
+                  setText(next.clue)
+                  style(next.marks)
                 }}
               />
-              <div>
-                <button type="button" onClick={() => mark(true)}>
-                  {t.bold}
-                </button>
-                <button type="button" onClick={() => mark(false)}>
-                  {t.italic}
-                </button>
-              </div>
-              <div>
-                <Rich entry={{ ...e, clue: text, marks }} />
-              </div>
               <label>
                 {t.privateMark}
                 <input type="checkbox" name="highlight" defaultChecked={e.editorial?.privateMark} />

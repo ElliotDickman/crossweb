@@ -5,7 +5,8 @@ import { Online } from './Online'
 import { useOnline, user } from './cloud'
 import { watchViewport, revealCursor } from './viewport'
 import { Publish } from './Publish'
-import { Clues, Rich } from './Clues'
+import type { Draft } from './clueFormat'
+import { Clues, Rich, ClueEditor } from './Clues'
 import { references } from './proof'
 import { Construction } from './Construction'
 import { WordPane, modes, type Mode } from './WordPane'
@@ -114,7 +115,7 @@ function App() {
   useLayoutEffect(watchViewport, [])
   const typing = useRef<HTMLInputElement>(null)
   const [clueEdit, setClueEdit] = useState<number>()
-  const clueCancel = useRef(false)
+  const [draft, setDraft] = useState<Draft>({ clue: '', marks: [] })
   const touch = useRef(false)
   const [writing, setWriting] = useState(false)
   function startTyping() {
@@ -421,15 +422,14 @@ function App() {
       return false
     }
   }
-  function saveClue(id: number, clue: string) {
-    const a = p.entries.find((x) => x.id === id)
-    if (!a || a.clue === clue) return
+  function saveClue(a: Entry) {
+    if (a.clue === draft.clue && a.marks === draft.marks && !a.review) return close()
     change((d) => {
-      const x = d.entries.find((y) => y.id === id)!
-      x.clue = clue
-      x.marks = []
+      const x = d.entries.find((y) => y.id === a.id)!
+      x.clue = draft.clue
+      x.marks = draft.marks
       x.review = false
-    }, a.marks.length > 0)
+    })
   }
   function paint(indices: number[], state: boolean) {
     change(
@@ -636,6 +636,10 @@ function App() {
     setMessage(undefined)
     setConflict(undefined)
     switch (k) {
+      case 'editClue':
+        setDraft(e!)
+        setDialog(k)
+        break
       case 'online':
         ws.ensureSaved()
         setDialog(k)
@@ -693,7 +697,7 @@ function App() {
         focusGrid.current = false
         setPane(true)
         requestAnimationFrame(() =>
-          document.querySelector<HTMLInputElement>('aside>.lists>.list:not([hidden])>input')?.focus(),
+          document.querySelector<HTMLInputElement>('aside>.lists>.list:not([hidden]) input')?.focus(),
         )
         break
       case 'allCaps':
@@ -759,9 +763,13 @@ function App() {
       }
       case 'next':
       case 'previous': {
-        const n = p.entries.length
-        const a = p.entries[((slot ?? (k === 'next' ? -1 : 0)) + (k === 'next' ? 1 : -1) + n) % n]
-        if (a) go(a.at[0], a.dir)
+        const forward = k === 'next'
+        const same = p.entries.filter((a) => a.dir === dir)
+        const other = p.entries.filter((a) => a.dir !== dir)
+        const index = e ? same.indexOf(e) : forward ? -1 : same.length
+        const edge = forward ? 0 : -1
+        const next = same[index + (forward ? 1 : -1)] ?? other.at(edge) ?? same.at(edge)
+        if (next) go(next.at[0], next.dir)
         break
       }
       case 'switch':
@@ -992,14 +1000,7 @@ function App() {
         })
         break
       case 'editClue':
-        change((d) => {
-          const a = d.entries[slot!]
-          if (a.clue !== value('clue')) {
-            a.clue = value('clue')
-            a.marks = []
-          }
-          a.review = false
-        }, !!e?.marks.length)
+        saveClue(e!)
         break
       case 'rebus':
         change((d) => {
@@ -1315,10 +1316,10 @@ function App() {
         )
       case 'editClue':
         return (
-          <label>
-            {entryName(e!)}
-            <textarea name="clue" defaultValue={e!.clue} />
-          </label>
+          <>
+            <strong>{entryName(e!)}</strong>
+            <ClueEditor draft={draft} update={setDraft} label={entryName(e!)} />
+          </>
         )
       case 'pasteText':
         return (
@@ -1490,25 +1491,55 @@ function App() {
       ].includes(dialog))
   const [filters, setFilters] = useState({ words: '', clues: '' })
   function entries(k: 'words' | 'clues') {
+    const query = filters[k].trim().toLowerCase()
+    const address = query.match(/^(\d+)\s*(a|across|d|down)$/)
+    const target = address && [address[1], address[2][0] === 'a' ? t.across : t.down].join(' ')
+    const matches: { entry: Entry; name: string; value: string }[] = []
+    for (const entry of p.entries) {
+      const name = entryName(entry)
+      const value = k === 'clues' ? entry.clue : pattern(entry)
+      if (name === target) matches.unshift({ entry, name, value })
+      else if (!query || value.toLowerCase().includes(query)) matches.push({ entry, name, value })
+    }
     return (
       <section className="list" hidden={tab !== k && !second} key={k}>
-        <input
-          aria-label={t.filter + ' ' + t[k]}
-          placeholder={t.filter}
-          value={filters[k]}
-          onChange={(ev) => setFilters({ ...filters, [k]: ev.target.value })}
-        />
-        <div>
-          {p.entries.map((a) => {
-            const v = k === 'clues' ? a.clue : pattern(a)
-            if (!v.toLowerCase().includes(filters[k].toLowerCase())) return null
-            return (
-              <button key={a.id} aria-current={a === e} onClick={() => go(a.at[0], a.dir)}>
-                <small>{entryName(a)}</small>
-                <span>{view === 'blank' && k === 'words' ? '' : v}</span>
-              </button>
-            )
-          })}
+        <div className="entry-filter">
+          <Icon name="filter" />
+          <input
+            aria-label={t.filter + ' ' + t[k]}
+            placeholder={t.filter + ' ' + t[k]}
+            value={filters[k]}
+            onChange={(ev) => setFilters({ ...filters, [k]: ev.target.value })}
+            onKeyDown={(ev) => {
+              if (ev.key !== 'Enter' || ev.nativeEvent.isComposing || !query) return
+              ev.preventDefault()
+              const first = matches[0]?.entry
+              if (first) go(first.at[0], first.dir)
+            }}
+          />
+          <small aria-live="polite">
+            {query && (matches.length ? t.matches + ' · ' + matches.length : t.noMatches)}
+          </small>
+          {filters[k] && (
+            <button
+              aria-label={t.clearFilter}
+              title={t.clearFilter}
+              onClick={(ev) => {
+                ev.currentTarget.parentElement?.querySelector('input')?.focus()
+                setFilters({ ...filters, [k]: '' })
+              }}
+            >
+              <Icon name="clearFilter" />
+            </button>
+          )}
+        </div>
+        <div className="entry-results">
+          {matches.map(({ entry: a, name, value }) => (
+            <button key={a.id} aria-current={a === e} onClick={() => go(a.at[0], a.dir)}>
+              <small>{name}</small>
+              <span>{k === 'clues' ? <Rich entry={a} /> : view === 'blank' ? '' : value}</span>
+            </button>
+          ))}
         </div>
       </section>
     )
@@ -1936,36 +1967,14 @@ function App() {
                         </small>
                       </button>
                       {editing && clueEdit === a.id ? (
-                        <textarea
-                          className="cross-clue"
-                          aria-label={[t.editClue, entryName(a)].join(' ')}
-                          placeholder={t.editClue}
-                          defaultValue={a.clue}
-                          rows={2}
-                          autoFocus
-                          onFocus={(ev) => {
-                            const end = ev.currentTarget.value.length
-                            ev.currentTarget.setSelectionRange(end, end)
-                          }}
-                          onKeyDown={(ev) => {
-                            if (ev.nativeEvent.isComposing) return
-                            if (ev.key === 'Enter' && !ev.shiftKey) {
-                              ev.preventDefault()
-                              ev.currentTarget.blur()
-                              focus()
-                            } else if (ev.key === 'Escape') {
-                              ev.preventDefault()
-                              ev.stopPropagation()
-                              clueCancel.current = true
-                              ev.currentTarget.blur()
-                              focus()
-                            }
-                          }}
-                          onBlur={(ev) => {
-                            const value = ev.currentTarget.value
+                        <ClueEditor
+                          label={[t.editClue, entryName(a)].join(' ')}
+                          draft={draft}
+                          update={setDraft}
+                          finish={(save) => {
                             setClueEdit(undefined)
-                            if (clueCancel.current) clueCancel.current = false
-                            else saveClue(a.id, value)
+                            if (save) saveClue(a)
+                            focus()
                           }}
                         />
                       ) : (
@@ -1973,7 +1982,11 @@ function App() {
                           className="cross-clue"
                           aria-label={[t.editClue, entryName(a), a.clue].join(' ')}
                           disabled={!editing}
-                          onClick={() => setClueEdit(a.id)}
+                          onClick={() => {
+                            setDirection(d)
+                            setDraft(a)
+                            setClueEdit(a.id)
+                          }}
                         >
                           {a.review && <small>{t.review} · </small>}
                           {a.clue ? (

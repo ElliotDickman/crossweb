@@ -39,4 +39,4 @@ Work on the assigned stage. Keep each change small enough to test in isolation. 
 
 ## Completion
 
-Provide npm scripts for dev, typecheck, lint, test, test:e2e and build in stage 0. Run the relevant checks with each change and the full suite at integration. Add a regression test for each bug. Use deterministic seeds and small readable fixtures. Check the keyboard path and failure path. Report changed behavior, checks run, any skipped checks, measured performance where relevant, and remaining limitations. Update the coverage matrix and text review record. Never claim external compatibility from self-generated files alone.
+Provide npm scripts for dev, typecheck, lint, test, test:e2e and build in stage 0. Keep GitHub Checks manual. Run automated tests only on request. Add a regression test for each bug. Use deterministic seeds and small readable fixtures. Check the keyboard path and failure path. Report changed behavior, checks run, any skipped checks, measured performance where relevant, and remaining limitations. Update the coverage matrix and text review record. Never claim external compatibility from self-generated files alone.

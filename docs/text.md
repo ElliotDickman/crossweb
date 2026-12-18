@@ -1,5 +1,13 @@
 # Issue 9 review
 
+## Inline clues · 2026-12-18
+
+The inline editor reuses Bold, Italic, Clear style and Clue style. Bold and Italic indicate toggle state. Clear style removes both styles from the selected text or the entire clue. Same catalog revision as the entry filters. Manual Issue 9 and VoiceOver review remain open.
+
+## Entry filters · 2026-12-18
+
+Clear filter uses the verb clear to remove the search text. No matches and Matches · 1 use matches as a count noun. Filter Words and Filter Clues name the inputs and appear as placeholders. Checked the rendered count, empty result and focus states in Chrome. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 2A368E27335F506AB94E61DA84EBED4F8F6E84907DBB9430A498F6D561E3E242.
+
 ## Fill display · 2026-12-17
 
 All caps names a display setting in View. The toggle exposes its state through aria-pressed. Author text is preserved. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 4C671EE314DC1FCD6397906C249D7571F815B4A4250B54E385E376ACDB6628BD.

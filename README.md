@@ -6,8 +6,10 @@ A local American crossword editor for construction and native project files.
 
 Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address Vite prints. Keep the same address and browser profile to access saved projects.
 
-- Click a square to select it. Click it again or press Space to change direction. Type letters, use Tab and Shift+Tab for entries, and press Escape to reach File. F6 focuses the side pane. Use Shift+F10 for cell tools.
+- Click a square to select it. Click it again or press Space to change direction. Tab moves forward through Across entries, then through Down entries, then back to the first Across entry. Shift+Tab moves backward through the same sequence. Press Escape to reach File. Use Shift+F10 for cell tools.
+- Press F6 to filter Words or Clues. Type text or an entry number and direction (12D or 12 Down). Press Enter to select the first match. Escape returns to the grid and keeps the filter.
 - The side pane shows the Across and Down patterns and clues. The underline marks the selected square. Select a pattern to change direction or select either clue to edit it. Drag the divider to resize the pane. The toolbar pane button and View → Side pane toggle it. This browser remembers the width and visibility.
+- Select text in an inline clue and use Bold (⌘B), Italic (⌘I) or Clear style. With no selection these controls affect the whole clue. Press Enter to save or Escape to cancel. Shift+Enter adds a line break.
 - The Words menu can move to the next incomplete entry, isolated blank or grid issue. An isolated blank has no blank neighbor above, below, left or right. Grid issues include short runs, separate areas and clues marked for review. Select a status-line count for details. Fill percentage counts letters and rebuses once per open square.
 - Locked letters are bold on a faint gray background in the editor. Author shading and selection colors take precedence. Print output excludes lock indicators.
 - View → All caps displays fill in uppercase by default. Turn it off to see the original spelling. This browser remembers the setting. It affects the editor, solution view and browser print. Saved puzzles, copied text and generated exports retain their existing spelling rules.
@@ -37,7 +39,7 @@ For Google, use Neon shared credentials only in development. In Google Cloud cre
 
 ## Check
 
-Run `npx playwright install` once, then `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e` and `npm run build`. CI runs the browser workflow in Chromium, WebKit and Firefox. Build includes typecheck. The optional `node tests/probes.mjs` runs isolated Chromium experiments.
+Run `npx playwright install` once, then `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e` and `npm run build`. The GitHub Checks workflow is manual. It uses Chromium, WebKit and Firefox. Build includes typecheck. The optional `node tests/probes.mjs` runs isolated Chromium experiments.
 
 ## Handoff and dependencies
 

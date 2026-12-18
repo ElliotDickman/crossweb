@@ -344,6 +344,8 @@ export const t = {
   empty: 'Blank',
   length: 'Length',
   filter: 'Filter',
+  clearFilter: 'Clear filter',
+  noMatches: 'No matches',
   cancel: 'Cancel',
   ok: 'OK',
   apply: 'Apply',
