@@ -113,6 +113,8 @@ const caret = '\u200b'
 function App() {
   useLayoutEffect(watchViewport, [])
   const typing = useRef<HTMLInputElement>(null)
+  const [clueEdit, setClueEdit] = useState<number>()
+  const clueCancel = useRef(false)
   const touch = useRef(false)
   const [writing, setWriting] = useState(false)
   function startTyping() {
@@ -418,6 +420,16 @@ function App() {
       } else setMessage('outside')
       return false
     }
+  }
+  function saveClue(id: number, clue: string) {
+    const a = p.entries.find((x) => x.id === id)
+    if (!a || a.clue === clue) return
+    change((d) => {
+      const x = d.entries.find((y) => y.id === id)!
+      x.clue = clue
+      x.marks = []
+      x.review = false
+    }, a.marks.length > 0)
   }
   function paint(indices: number[], state: boolean) {
     change(
@@ -1923,24 +1935,56 @@ function App() {
                           {t.length} · {a.at.length}
                         </small>
                       </button>
-                      <button
-                        className="cross-clue"
-                        aria-label={[t.editClue, entryName(a), a.clue].join(' ')}
-                        disabled={!editing}
-                        onClick={() => {
-                          go(i, d)
-                          setDialog('editClue')
-                        }}
-                      >
-                        {a.review && <small>{t.review} · </small>}
-                        {a.clue ? (
-                          <span className={editing && a.editorial?.privateMark ? 'highlight' : ''}>
-                            <Rich entry={a} /> {references(p, a, entryName)}
-                          </span>
-                        ) : (
-                          t.editClue
-                        )}
-                      </button>
+                      {editing && clueEdit === a.id ? (
+                        <textarea
+                          className="cross-clue"
+                          aria-label={[t.editClue, entryName(a)].join(' ')}
+                          placeholder={t.editClue}
+                          defaultValue={a.clue}
+                          rows={2}
+                          autoFocus
+                          onFocus={(ev) => {
+                            const end = ev.currentTarget.value.length
+                            ev.currentTarget.setSelectionRange(end, end)
+                          }}
+                          onKeyDown={(ev) => {
+                            if (ev.nativeEvent.isComposing) return
+                            if (ev.key === 'Enter' && !ev.shiftKey) {
+                              ev.preventDefault()
+                              ev.currentTarget.blur()
+                              focus()
+                            } else if (ev.key === 'Escape') {
+                              ev.preventDefault()
+                              ev.stopPropagation()
+                              clueCancel.current = true
+                              ev.currentTarget.blur()
+                              focus()
+                            }
+                          }}
+                          onBlur={(ev) => {
+                            const value = ev.currentTarget.value
+                            setClueEdit(undefined)
+                            if (clueCancel.current) clueCancel.current = false
+                            else saveClue(a.id, value)
+                          }}
+                        />
+                      ) : (
+                        <button
+                          className="cross-clue"
+                          aria-label={[t.editClue, entryName(a), a.clue].join(' ')}
+                          disabled={!editing}
+                          onClick={() => setClueEdit(a.id)}
+                        >
+                          {a.review && <small>{t.review} · </small>}
+                          {a.clue ? (
+                            <span className={editing && a.editorial?.privateMark ? 'highlight' : ''}>
+                              <Rich entry={a} /> {references(p, a, entryName)}
+                            </span>
+                          ) : (
+                            t.editClue
+                          )}
+                        </button>
+                      )}
                     </div>
                   )
                 })}
