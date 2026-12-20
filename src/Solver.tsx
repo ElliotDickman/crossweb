@@ -98,7 +98,7 @@ export function Solver({
   const [mistakes, mark] = useState<Set<number>>(new Set())
   const [undo, setUndo] = useState<string[][]>([])
   const board = useRef<HTMLDivElement>(null)
-  const [keypad, setKeypad] = useState(false)
+  const [keypad, setKeypad] = useState(mobileDevice && index >= 0)
   const [digits, setDigits] = useState(false)
   const clueButton = useRef<HTMLButtonElement>(null)
   const current = useRef<HTMLButtonElement>(null)
@@ -261,6 +261,19 @@ export function Solver({
       </>
     )
   }
+  const activeClue = (
+    <div className="solve-clue">
+      <button aria-label={t.previous} onClick={() => step(-1)}>
+        ‹
+      </button>
+      <button ref={clueButton} disabled={!entry} title={t.switch} onClick={() => go(index, other)}>
+        {entry ? clue(entry) : index < 0 ? t.noSquares : t.cell}
+      </button>
+      <button aria-label={t.next} onClick={() => step(1)}>
+        ›
+      </button>
+    </div>
+  )
   return (
     <main className={keypad ? 'solver keypad-open' : 'solver'}>
       <div className="solve-heading">
@@ -282,17 +295,7 @@ export function Solver({
           {t.startOver}
         </button>
       </div>
-      <div className="solve-clue">
-        <button aria-label={t.previous} onClick={() => step(-1)}>
-          ‹
-        </button>
-        <button ref={clueButton} disabled={!entry} title={t.switch} onClick={() => go(index, other)}>
-          {entry ? clue(entry) : index < 0 ? t.noSquares : t.cell}
-        </button>
-        <button aria-label={t.next} onClick={() => step(1)}>
-          ›
-        </button>
-      </div>
+      {!keypad && activeClue}
       <div className="work">
         <div className="board" ref={board} onKeyDown={onKey}>
           <div
@@ -378,30 +381,33 @@ export function Solver({
           ))}
         </aside>
         {keypad && (
-          <div className="solve-keys" role="group" aria-label={t.keyboard}>
-            {[digits ? '1234567890' : 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((row, n) => (
-              <div key={n}>
-                {n === 2 && (
-                  <button className="key-action" onClick={() => setDigits(!digits)}>
-                    {digits ? t.lettersKey : t.digitsKey}
-                  </button>
-                )}
-                {Array.from(row, (letter) => (
-                  <button key={letter} onClick={() => write(letter)}>
-                    {letter}
-                  </button>
-                ))}
-                {n === 2 && (
-                  <button
-                    className="key-action"
-                    aria-label={t.backspace}
-                    onClick={() => write('', true)}
-                  >
-                    ⌫
-                  </button>
-                )}
-              </div>
-            ))}
+          <div className="solve-entry">
+            {activeClue}
+            <div className="solve-keys" role="group" aria-label={t.keyboard}>
+              {[digits ? '1234567890' : 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((row, n) => (
+                <div key={n}>
+                  {n === 2 && (
+                    <button className="key-action" onClick={() => setDigits(!digits)}>
+                      {digits ? t.lettersKey : t.digitsKey}
+                    </button>
+                  )}
+                  {Array.from(row, (letter) => (
+                    <button key={letter} onClick={() => write(letter)}>
+                      {letter}
+                    </button>
+                  ))}
+                  {n === 2 && (
+                    <button
+                      className="key-action"
+                      aria-label={t.backspace}
+                      onClick={() => write('', true)}
+                    >
+                      ⌫
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
       </div>

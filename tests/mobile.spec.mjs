@@ -256,7 +256,7 @@ test.describe('phone solver', () => {
     const button = (name) => p.getByRole('button', { name, exact: true })
     const grid = p.getByRole('grid')
     const before = await grid.boundingBox()
-    await button('Keyboard').tap()
+    await expect(p.locator('.solve-entry > .solve-clue + .solve-keys')).toBeVisible()
     await button('A').tap()
     await expect(cell(p, 1)).toContainText('A')
     await expect(active(p)).toHaveAttribute('data-index', '2')
@@ -264,7 +264,8 @@ test.describe('phone solver', () => {
     expect(await grid.boundingBox()).toEqual(before)
     await button('Done').tap()
     await expect(p.locator('.solver aside')).toBeVisible()
-    expect(await grid.boundingBox()).toEqual(before)
+    await button('Keyboard').tap()
+    await expect(p.locator('.solve-entry > .solve-clue + .solve-keys')).toBeVisible()
   })
 })
 

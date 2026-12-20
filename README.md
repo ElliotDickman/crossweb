@@ -25,7 +25,7 @@ Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address 
 
 Select View → Solve to try the current puzzle. Select Editor to return to construction. Click a clue or square to start. Click the active square again or press Space to switch directions. Tab and Shift+Tab move through Across entries and then Down entries. Use Rebus for multiple letters in a cell. For a puzzle with a complete solution, use Check → Square, Word or Puzzle at any time. Word checks the current Across or Down entry. Blanks are ignored. A red × marks each incorrect square until you edit it.
 
-On a phone, tap a square or clue to select it. Tap Keyboard to replace the clue list with the solver keypad. Use 123 for digits and ABC for letters. Tap Done to restore the list. The current clue stays above the grid. Tap it to switch directions.
+On a phone, tap a square or clue to select it. The solver opens with the keypad and current clue below the grid. Tap Keyboard to reopen the keypad. Use 123 for digits and ABC for letters. Tap Done to restore the list. Tap the current clue to switch directions.
 
 To share, finish the grid, save it online and open File → Online puzzles. Expand Share puzzle on the active puzzle, select Create link and then Copy link. Anyone with the link can solve without an account. Sharing includes the grid, clues, title, author and copyright. The server compares only submitted guesses and returns the positions of incorrect squares. Players can infer letters by checking repeated guesses. The public response excludes constructor notes, private clue drafts, displaced clues and the answer key.
 
