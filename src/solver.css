@@ -106,10 +106,48 @@
   font-variant-numeric: tabular-nums;
 }
 .solver footer strong {
+  white-space: normal;
   color: var(--accent);
 }
-.solver footer .primary {
+.solver .solve-checks {
+  display: flex;
+  align-items: center;
   margin-left: auto;
+  gap: 4px;
+}
+.solve-checks b {
+  margin-right: 4px;
+  font-weight: 600;
+}
+.solve-checks button {
+  border: 1px solid var(--field);
+  padding: 6px 10px;
+}
+.solve-checks .primary:enabled {
+  border-color: var(--accent);
+}
+.solve-mistake {
+  position: absolute;
+  right: 1px;
+  top: 1px;
+  display: grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  font: bold clamp(10px, 0.38em, 21px)/1 system-ui;
+  border-radius: 50%;
+  color: white;
+  background: #b3202b;
+  box-shadow: 0 0 0 1px white;
+  pointer-events: none;
+}
+.solver footer strong:empty {
+  position: absolute;
+}
+@media screen {
+  main.solver > footer:not(.notice) {
+    display: flex;
+  }
 }
 .solver .primary:disabled {
   background: var(--hover);
@@ -136,6 +174,9 @@
   }
   .solver footer button {
     padding-inline: 5px;
+  }
+  .solver footer .solve-checks button {
+    min-height: 34px;
   }
   .solver footer strong:not(:empty) {
     order: 1;

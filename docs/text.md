@@ -122,3 +122,7 @@ PDF settings names the contents of each file and separates layout from document 
 ## NYT sample layout · 2026-12-20
 
 NYT submission PDF names a layout based on the supplied 2020 sample. Author name, Mailing address and Email identify the fields printed above the grid. Missing author details indicates incomplete fields without blocking a draft. Export project produces uppercase fill. Download project preserves source spelling. Chrome preview and download reviewed. VoiceOver and Issue 9 review remain open. Current catalog SHA-256 D5E2EE1371D698D053BB1AB0F7BFBB897AE800D99C0A192AC11EB01F1B1D0428.
+
+## Solver checks · 2026-12-20
+
+Check groups Square, Word and Puzzle. Each control has a full accessible name. Feedback includes coordinates for a square or the entry number and direction for a word. Correct so far applies to incomplete entries. Puzzle solved requires a full correct grid. Reviewed in desktop and narrow Chrome. VoiceOver and Issue 9 review remain open. Current catalog SHA-256 E4DEE1669768A83680D0C4500F13F2AEF2AA6559CBC2D293FA29EB80B346497A.

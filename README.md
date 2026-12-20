@@ -23,9 +23,9 @@ Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address 
 
 ## Solve and share
 
-Select View → Solve to try the current puzzle. Select Editor to return to construction. Click a clue or square to start. Click the active square again or press Space to switch directions. Tab and Shift+Tab move through Across entries and then Down entries. Use Rebus for multiple letters in a cell. Check answers becomes available when all open cells have answers and the puzzle has a complete solution.
+Select View → Solve to try the current puzzle. Select Editor to return to construction. Click a clue or square to start. Click the active square again or press Space to switch directions. Tab and Shift+Tab move through Across entries and then Down entries. Use Rebus for multiple letters in a cell. For a puzzle with a complete solution, use Check → Square, Word or Puzzle at any time. Word checks the current Across or Down entry. Blanks are ignored. A red × marks each incorrect square until you edit it.
 
-To share, finish the grid, save it online and open File → Online puzzles. Expand Share puzzle on the active puzzle, select Create link and then Copy link. Anyone with the link can solve without an account. Sharing includes the grid, clues, title, author and copyright. The server keeps the solution and checks a complete submission. The public response excludes constructor notes, private clue drafts, displaced clues and the answer key.
+To share, finish the grid, save it online and open File → Online puzzles. Expand Share puzzle on the active puzzle, select Create link and then Copy link. Anyone with the link can solve without an account. Sharing includes the grid, clues, title, author and copyright. The server compares only submitted guesses and returns the positions of incorrect squares. Players can infer letters by checking repeated guesses. The public response excludes constructor notes, private clue drafts, displaced clues and the answer key.
 
 Edits to the original stay private until you select Update shared puzzle. This keeps the link and starts a new version with blank progress. Stop sharing disables loading and answer checks for that link. Deleting the online original disables it too. Players who already loaded the puzzle can still see their copy. Progress is local to each browser and puzzle revision.
 

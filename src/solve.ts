@@ -43,12 +43,17 @@ export function hasSolution(p: Project) {
   return p.cells.some((c) => !c.block) && p.cells.every((c) => c.block || !!c.token.trim())
 }
 
-export function correct(p: Project, guesses: unknown) {
-  return (
-    Array.isArray(guesses) &&
-    guesses.length === p.cells.length &&
-    p.cells.every(
-      (c, i) => c.block || (typeof guesses[i] === 'string' && key(guesses[i]) === key(c.token)),
-    )
-  )
+// Empty strings represent both blank squares and squares outside the requested area.
+export function checkAnswers(p: Project, guesses: unknown) {
+  if (!Array.isArray(guesses) || guesses.length !== p.cells.length) throw TypeError()
+  const incorrect: number[] = []
+  let complete = true
+  for (const [i, cell] of p.cells.entries()) {
+    const guess = guesses[i]
+    if (typeof guess !== 'string') throw TypeError()
+    if (cell.block) continue
+    if (!guess) complete = false
+    else if (key(guess) !== key(cell.token)) incorrect.push(i)
+  }
+  return { correct: complete && !incorrect.length, incorrect }
 }

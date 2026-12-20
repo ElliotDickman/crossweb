@@ -6,7 +6,7 @@ import { Icon } from './Icon'
 import { key, scan, type Direction, type Entry, type Project } from './model'
 import { decode, limit } from './native'
 import { references } from './proof'
-import { correct, hasSolution } from './solve'
+import { checkAnswers, hasSolution } from './solve'
 import { t } from './text'
 import { revealCursor, watchViewport } from './viewport'
 import './solver.css'
@@ -89,6 +89,7 @@ export function Solver({
   const [message, report] = useState('')
   const [storageError, setStorageError] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [mistakes, mark] = useState<Set<number>>(new Set())
   const [undo, setUndo] = useState<string[][]>([])
   const board = useRef<HTMLDivElement>(null)
   const keyboard = useRef<HTMLInputElement>(null)
@@ -147,6 +148,7 @@ export function Solver({
     checkId.current++
     setBusy(false)
     report('')
+    mark((prev) => new Set([...prev].filter((j) => answers[j] === next[j])))
     if (remember) setUndo((prev) => [...prev.slice(-99), answers])
     setAnswers(next)
     try {
@@ -175,25 +177,44 @@ export function Solver({
     setUndo(undo.slice(0, -1))
     go(index)
   }
-  async function check() {
+  async function check(scope: 'square' | 'word' | 'puzzle') {
+    if (scope === 'word' && !entry) return
+    const area = scope === 'square' ? [index] : scope === 'word' ? entry?.at : undefined
+    const guesses = area ? answers.map((v, j) => (area.includes(j) ? v : '')) : answers
+    if (!checkable || busy || !guesses.some(Boolean)) return
     const id = ++checkId.current
     setBusy(true)
+    report('')
+    go(index)
     try {
-      let ok: boolean
+      let result: ReturnType<typeof checkAnswers>
       if (checkUrl) {
         const res = await fetch(checkUrl, {
           method: 'POST',
           credentials: 'omit',
-          body: JSON.stringify(answers),
+          body: JSON.stringify(guesses),
           signal: AbortSignal.timeout(15000),
         })
         if (id !== checkId.current) return
         if (res.status === 409) return report(t.newVersion)
         if (res.status === 404) return report(t.linkUnavailable)
         if (!res.ok) throw Error()
-        ok = (await res.json()).correct
-      } else ok = correct(p, answers)
-      if (id === checkId.current) report(ok ? t.solved : t.wrong)
+        result = await res.json()
+      } else result = checkAnswers(p, guesses)
+      if (id !== checkId.current) return
+      const { incorrect } = result
+      if (!Array.isArray(incorrect) || incorrect.some((j) => !Number.isInteger(j) || !guesses[j]))
+        throw Error()
+      mark((prev) => new Set([...Array.from(prev).filter((j) => !guesses[j]), ...incorrect]))
+      const problem =
+        incorrect.length === 1 ? t.incorrectSquare : t.incorrectSquares + ' · ' + incorrect.length
+      if (scope === 'square') {
+        const position = t.position(Math.floor(index / p.width) + 1, (index % p.width) + 1)
+        report(position + ' · ' + (incorrect.length ? problem : t.squareCorrect))
+      } else if (scope === 'word' && entry) {
+        const success = entry.at.every((j) => answers[j]) ? t.wordCorrect : t.wordSoFar
+        report(label(entry) + ' · ' + (incorrect.length ? problem : success))
+      } else report(incorrect.length ? problem : result.correct ? t.solved : t.correctSoFar)
     } catch {
       if (id === checkId.current) report(t.checkFailed)
     } finally {
@@ -307,10 +328,12 @@ export function Solver({
                       tabIndex={active ? 0 : -1}
                       disabled={c.block}
                       aria-selected={active}
+                      aria-invalid={mistakes.has(j) || undefined}
                       aria-label={[
                         t.position(row + 1, col + 1),
                         active && entry && label(entry),
                         c.block ? t.block : answers[j] || t.empty,
+                        mistakes.has(j) && t.incorrectSquare,
                         !c.block && c.circle && t.circle,
                         !c.block && c.outline && t.border,
                         !c.block && c.shade && t.highlightCell,
@@ -348,6 +371,11 @@ export function Solver({
                           >
                             {answers[j]}
                           </span>
+                          {mistakes.has(j) && (
+                            <i className="solve-mistake" aria-hidden="true">
+                              ×
+                            </i>
+                          )}
                         </>
                       )}
                     </button>
@@ -395,10 +423,39 @@ export function Solver({
           {filled} / {open}
         </span>
         {storageError && <small role="alert">{t.progressFailed}</small>}
-        <strong role="status">{message || (!checkable && t.partialSolve)}</strong>
-        <button className="primary" disabled={!checkable || filled !== open || busy} onClick={check}>
-          {busy ? t.accountWait : t.checkPuzzle}
-        </button>
+        <strong role="status">{busy ? t.accountWait : message || (!checkable && t.partialSolve)}</strong>
+        <div
+          className="solve-checks"
+          role="group"
+          aria-label={t.checkAnswers}
+          onPointerDown={(ev) => {
+            if (document.activeElement === keyboard.current) ev.preventDefault()
+          }}
+        >
+          <b>{t.checkAnswers}</b>
+          <button
+            aria-label={t.checkSquare}
+            disabled={!checkable || busy || !answers[index]}
+            onClick={() => check('square')}
+          >
+            {t.solveSquare}
+          </button>
+          <button
+            aria-label={t.checkWord}
+            disabled={!checkable || busy || !entry?.at.some((j) => answers[j])}
+            onClick={() => check('word')}
+          >
+            {t.solveWord}
+          </button>
+          <button
+            className="primary"
+            aria-label={t.checkPuzzle}
+            disabled={!checkable || busy || !filled}
+            onClick={() => check('puzzle')}
+          >
+            {t.solvePuzzle}
+          </button>
+        </div>
       </footer>
       {p.copyright && <small className="solve-credit">{p.copyright}</small>}
     </main>

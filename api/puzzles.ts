@@ -1,6 +1,6 @@
 import { neon } from '@neondatabase/serverless'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
-import { correct, hasSolution, playGrid } from '../src/solve.ts'
+import { checkAnswers, hasSolution, playGrid } from '../src/solve.ts'
 import { decode } from '../src/native.ts'
 
 let keys: ReturnType<typeof createRemoteJWKSet> | undefined
@@ -31,7 +31,7 @@ export default {
         const raw = await request.text()
         if (Buffer.byteLength(raw) > max) return reply(413)
         try {
-          return reply(200, { correct: correct(puzzle, JSON.parse(raw)) })
+          return reply(200, checkAnswers(puzzle, JSON.parse(raw)))
         } catch {
           return reply(400)
         }
