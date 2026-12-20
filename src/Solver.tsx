@@ -11,6 +11,12 @@ import { t } from './text'
 import { revealCursor, watchViewport } from './viewport'
 import './solver.css'
 
+// iPadOS can report a desktop Mac user agent.
+const mobileDevice =
+  navigator.maxTouchPoints > 0 &&
+  (/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1))
+
 export function SharedPuzzle({ token }: { token: string }) {
   useAppearance()
   useLayoutEffect(watchViewport, [])
@@ -92,7 +98,9 @@ export function Solver({
   const [mistakes, mark] = useState<Set<number>>(new Set())
   const [undo, setUndo] = useState<string[][]>([])
   const board = useRef<HTMLDivElement>(null)
-  const keyboard = useRef<HTMLInputElement>(null)
+  const [keypad, setKeypad] = useState(false)
+  const [digits, setDigits] = useState(false)
+  const clueButton = useRef<HTMLButtonElement>(null)
   const current = useRef<HTMLButtonElement>(null)
   const checkId = useRef(0)
   const grid = useMemo(() => scan(p), [p])
@@ -111,11 +119,11 @@ export function Solver({
   useLayoutEffect(() => {
     const el = board.current
     if (!el) return
-    const observer = new ResizeObserver(() => {
+    const observer = new ResizeObserver(([{ contentRect }]) => {
       resize(
         Math.max(
-          16,
-          Math.floor(Math.min((el.clientWidth - 32) / p.width, (el.clientHeight - 32) / p.height)),
+          14,
+          Math.floor(Math.min((contentRect.width - 4) / p.width, (contentRect.height - 4) / p.height)),
         ),
       )
     })
@@ -125,18 +133,17 @@ export function Solver({
   }, [p])
   useLayoutEffect(() => {
     if (board.current) revealCursor(board.current)
+  }, [index, size])
+  useLayoutEffect(() => {
     current.current?.scrollIntoView({ block: 'nearest' })
-  }, [entry, index, size])
+    if (clueButton.current) clueButton.current.scrollTop = 0
+  }, [entry, keypad, size])
 
-  function go(j: number, d = dir, touch = false) {
+  function go(j: number, d = dir) {
     if (!p.cells[j] || p.cells[j].block) return
     select(j)
     turn(d)
-    if (touch) keyboard.current?.focus({ preventScroll: true })
-    else if (document.activeElement !== keyboard.current)
-      board.current
-        ?.querySelector<HTMLElement>('[data-index="' + j + '"]')
-        ?.focus({ preventScroll: true })
+    board.current?.querySelector<HTMLElement>('[data-index="' + j + '"]')?.focus({ preventScroll: true })
   }
   function step(delta: number) {
     if (!entries.length) return
@@ -238,7 +245,7 @@ export function Solver({
       undoLast()
     } else if (k === 'Tab') step(ev.shiftKey ? -1 : 1)
     else if (k === 'Escape') {
-      keyboard.current?.blur()
+      setKeypad(false)
       document.querySelector<HTMLElement>('.solver button:enabled')?.focus()
     } else if (k === ' ' || k === 'Enter') go(index, other)
     else if (k.startsWith('Arrow')) moveArrow(k)
@@ -255,7 +262,7 @@ export function Solver({
     )
   }
   return (
-    <main className="solver">
+    <main className={keypad ? 'solver keypad-open' : 'solver'}>
       <div className="solve-heading">
         {close && <button onClick={close}>{t.editor}</button>}
         <div>
@@ -279,7 +286,7 @@ export function Solver({
         <button aria-label={t.previous} onClick={() => step(-1)}>
           ‹
         </button>
-        <button disabled={!entry} title={t.switch} onClick={() => go(index, other)}>
+        <button ref={clueButton} disabled={!entry} title={t.switch} onClick={() => go(index, other)}>
           {entry ? clue(entry) : index < 0 ? t.noSquares : t.cell}
         </button>
         <button aria-label={t.next} onClick={() => step(1)}>
@@ -288,27 +295,6 @@ export function Solver({
       </div>
       <div className="work">
         <div className="board" ref={board} onKeyDown={onKey}>
-          <input
-            ref={keyboard}
-            className="grid-input"
-            aria-label={t.keyboard}
-            tabIndex={-1}
-            autoComplete="off"
-            autoCorrect="off"
-            spellCheck={false}
-            autoCapitalize="characters"
-            defaultValue=" "
-            onFocus={(ev) => ev.currentTarget.setSelectionRange(1, 1)}
-            onInput={(ev) => {
-              const el = ev.currentTarget
-              const value = el.value.trim()
-              if (!el.value) write('', true)
-              else if (value) write(value)
-              else go(index, other)
-              el.value = ' '
-              el.setSelectionRange(1, 1)
-            }}
-          />
           <div
             role="grid"
             aria-label={p.title || t.untitled}
@@ -351,13 +337,7 @@ export function Solver({
                         .filter(Boolean)
                         .join(' ')}
                       style={cellPaint(c)}
-                      onClick={(ev) =>
-                        go(
-                          j,
-                          active ? other : dir,
-                          ev.detail > 0 && matchMedia('(any-pointer: coarse)').matches,
-                        )
-                      }
+                      onClick={() => go(j, active ? other : dir)}
                     >
                       {!c.block && (
                         <>
@@ -397,15 +377,49 @@ export function Solver({
             </button>
           ))}
         </aside>
+        {keypad && (
+          <div className="solve-keys" role="group" aria-label={t.keyboard}>
+            {[digits ? '1234567890' : 'QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM'].map((row, n) => (
+              <div key={n}>
+                {n === 2 && (
+                  <button className="key-action" onClick={() => setDigits(!digits)}>
+                    {digits ? t.lettersKey : t.digitsKey}
+                  </button>
+                )}
+                {Array.from(row, (letter) => (
+                  <button key={letter} onClick={() => write(letter)}>
+                    {letter}
+                  </button>
+                ))}
+                {n === 2 && (
+                  <button
+                    className="key-action"
+                    aria-label={t.backspace}
+                    onClick={() => write('', true)}
+                  >
+                    ⌫
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
       </div>
       <footer>
-        <button
-          className="solve-keyboard"
-          disabled={index < 0}
-          onClick={() => keyboard.current?.focus()}
-        >
-          {t.keyboard}
-        </button>
+        {mobileDevice && (
+          <button
+            className="solve-keyboard"
+            disabled={index < 0}
+            aria-pressed={keypad}
+            onClick={() => {
+              setKeypad(!keypad)
+              setDigits(false)
+              go(index)
+            }}
+          >
+            {keypad ? t.done : t.keyboard}
+          </button>
+        )}
         <button
           disabled={index < 0}
           onClick={() => {
@@ -416,22 +430,17 @@ export function Solver({
         >
           {t.rebus}
         </button>
-        <button className="solve-erase" disabled={index < 0} onClick={() => write('', true)}>
-          {t.backspace}
-        </button>
-        <span>
+        {!mobileDevice && (
+          <button className="solve-erase" disabled={index < 0} onClick={() => write('', true)}>
+            {t.backspace}
+          </button>
+        )}
+        <span className="solve-count">
           {filled} / {open}
         </span>
         {storageError && <small role="alert">{t.progressFailed}</small>}
         <strong role="status">{busy ? t.accountWait : message || (!checkable && t.partialSolve)}</strong>
-        <div
-          className="solve-checks"
-          role="group"
-          aria-label={t.checkAnswers}
-          onPointerDown={(ev) => {
-            if (document.activeElement === keyboard.current) ev.preventDefault()
-          }}
-        >
+        <div className="solve-checks" role="group" aria-label={t.checkAnswers}>
           <b>{t.checkAnswers}</b>
           <button
             aria-label={t.checkSquare}

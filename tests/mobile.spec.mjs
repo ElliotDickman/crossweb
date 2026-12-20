@@ -1,3 +1,5 @@
+import { create } from '../src/model.ts'
+import { playGrid } from '../src/solve.ts'
 import { test, expect, devices } from '@playwright/test'
 test.use({ viewport: { width: 390, height: 844 }, hasTouch: true })
 const active = (p) => p.locator('[role=gridcell][tabindex="0"]')
@@ -239,4 +241,39 @@ test('phone browser profile: edit, dismiss and reopen without losing position', 
   } finally {
     await context.close()
   }
+})
+
+test.describe('phone solver', () => {
+  test.use({ userAgent: devices['iPhone 13'].userAgent })
+  test('shared solver selects without an input and swaps the clue list for keys', async ({ page: p }) => {
+    const puzzle = playGrid(create(15, 15))
+    const token = '00000000-0000-0000-0000-000000000000'
+    await p.route('**/api/puzzles?play=*', (route) => route.fulfill({ json: { puzzle, revision: 1 } }))
+    await p.goto('/?solve=' + token)
+    await cell(p, 1).tap()
+    await expect(cell(p, 1)).toBeFocused()
+    await expect(p.locator('.solver input')).toHaveCount(0)
+    const button = (name) => p.getByRole('button', { name, exact: true })
+    const grid = p.getByRole('grid')
+    const before = await grid.boundingBox()
+    await button('Keyboard').tap()
+    await button('A').tap()
+    await expect(cell(p, 1)).toContainText('A')
+    await expect(active(p)).toHaveAttribute('data-index', '2')
+    await expect(p.locator('.solver aside')).toBeHidden()
+    expect(await grid.boundingBox()).toEqual(before)
+    await button('Done').tap()
+    await expect(p.locator('.solver aside')).toBeVisible()
+    expect(await grid.boundingBox()).toEqual(before)
+  })
+})
+
+test('narrow touch desktop uses physical keys in the solver', async ({ page: p }) => {
+  const puzzle = playGrid(create(15, 15))
+  await p.route('**/api/puzzles?play=*', (route) => route.fulfill({ json: { puzzle, revision: 1 } }))
+  await p.goto('/?solve=00000000-0000-0000-0000-000000000000')
+  await cell(p, 1).click()
+  await expect(p.locator('.solve-keyboard')).toHaveCount(0)
+  await p.keyboard.type('CAT')
+  await expect(cell(p, 3)).toContainText('T')
 })

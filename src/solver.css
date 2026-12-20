@@ -2,7 +2,8 @@
   border-block: 1px solid var(--line);
   padding: 9px 0;
 }
-.share summary, .share a {
+.share summary,
+.share a {
   color: var(--accent);
   font-weight: 600;
   cursor: pointer;
@@ -32,7 +33,8 @@
   justify-content: center;
   gap: 16px;
 }
-.solve-heading, .solve-clue {
+.solve-heading,
+.solve-clue {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -42,7 +44,9 @@
   flex: 1;
   min-width: 0;
 }
-.solve-heading strong, .solve-heading small, .solve-credit {
+.solve-heading strong,
+.solve-heading small,
+.solve-credit {
   display: block;
   overflow: hidden;
   white-space: nowrap;
@@ -51,7 +55,8 @@
 .solve-heading strong {
   font-size: 17px;
 }
-.solve-heading small, .solve-credit {
+.solve-heading small,
+.solve-credit {
   color: var(--secondary);
 }
 .solve-credit {
@@ -91,7 +96,8 @@
   border-bottom: 1px solid var(--line);
   flex: none;
 }
-.solver aside strong, .solve-clue strong {
+.solver aside strong,
+.solve-clue strong {
   color: var(--accent);
   margin-right: 6px;
   white-space: nowrap;
@@ -141,7 +147,7 @@
   box-shadow: 0 0 0 1px white;
   pointer-events: none;
 }
-.solver footer strong:empty {
+.solver footer :where(strong:empty) {
   position: absolute;
 }
 @media screen {
@@ -153,24 +159,106 @@
   background: var(--hover);
   color: var(--muted);
 }
-.solve-keyboard {
-  display: none;
-}
 .solver [role='grid'] {
   touch-action: pan-x pan-y pinch-zoom;
 }
-@media (any-pointer: coarse) {
-  .solve-keyboard {
-    display: block;
-  }
-  .solve-erase {
-    display: none;
-  }
+.solver.keypad-open aside {
+  display: none;
 }
-@media (max-width: 750px) {
-  .solve-heading, .solve-clue, .solver footer {
+.solver .solve-keyboard {
+  display: block;
+  min-width: 5.6em;
+  color: var(--accent);
+  font-weight: 600;
+}
+.solver .solve-keyboard[aria-pressed='false'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+.solver .solve-keys {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--bar);
+  border-top: 1px solid var(--line);
+  gap: 6px;
+  padding: 6px 3px;
+  user-select: none;
+  -webkit-user-select: none;
+  min-height: 0;
+}
+.solve-keys > div {
+  display: flex;
+  justify-content: center;
+  flex: 1;
+  min-height: 0;
+  max-height: 60px;
+  gap: 3px;
+}
+.solve-keys > div:nth-child(2) {
+  margin-inline: 5%;
+}
+.solve-keys button {
+  flex: 1;
+  min-width: 0;
+  max-width: 62px;
+  min-height: 0;
+  padding: 0;
+  font-size: 18px;
+  font-weight: 500;
+  background: var(--surface);
+  border: 1px solid var(--field);
+  border-radius: 6px;
+}
+.solve-keys .key-action {
+  flex: 1.5;
+  color: var(--accent);
+  background: var(--soft);
+  font-size: 15px;
+}
+.solve-keys button:active:enabled {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+@media screen and (max-width: 750px), screen and (any-pointer: coarse) {
+  .solver [role='gridcell'] small {
+    font-size: max(0.26em, 5px);
+  }
+  .solver .solve-heading,
+  .solver .solve-clue,
+  .solver footer {
     gap: 2px;
     padding: 3px 5px;
+    flex: none;
+  }
+  .solver .solve-heading strong {
+    font-size: 15px;
+  }
+  .solver .solve-clue {
+    height: 64px;
+  }
+  .solver .solve-clue button {
+    min-width: 40px;
+    height: 100%;
+    padding: 2px;
+    max-height: none;
+  }
+  .solver .solve-clue button:nth-child(2) {
+    min-width: 0;
+    font-size: 15px;
+    line-height: 18px;
+    overscroll-behavior: contain;
+  }
+  .solver .work {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(310px, 40%);
+  }
+  .solver .work aside {
+    min-height: 0;
+    height: auto;
+    width: 100% !important;
+    max-width: none;
+    overscroll-behavior: contain;
   }
   .solver footer button {
     padding-inline: 5px;
@@ -178,27 +266,81 @@
   .solver footer .solve-checks button {
     min-height: 34px;
   }
-  .solver footer strong:not(:empty) {
-    order: 1;
-    width: 100%;
-    text-align: center;
+  @container (width < 520px) or ((width < 980px) and (orientation: portrait)) {
+    .solver .work {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr) clamp(144px, 100cqh - 100cqw - 186px, 30cqh);
+    }
+    .solver .work aside {
+      border-top: 1px solid var(--line);
+      border-left: none;
+    }
+    main.solver > footer:not(.notice) {
+      display: grid;
+      grid-template-columns: auto auto 1fr;
+      font-size: 12px;
+    }
+    .solver .solve-checks {
+      grid-area: 1 / 3;
+    }
+    .solver footer [role='alert'] {
+      grid-column: 1 / -1;
+      white-space: normal;
+    }
+    main.solver > footer:not(.notice) > .solve-count {
+      display: block;
+      grid-area: 2 / 1;
+      padding-inline: 2px;
+      line-height: 18px;
+    }
+    .solver footer strong {
+      grid-area: 2 / 2 / 3 / -1;
+      text-align: right;
+      padding-right: 3px;
+      line-height: 18px;
+      min-height: 18px;
+      position: static;
+    }
   }
-  .solver aside {
-    height: 27cqh;
+  @container (height < 655px) {
+    .solver .solve-credit {
+      display: none;
+    }
   }
-  .solver .board:focus-within:has(.grid-input:focus) + aside {
-    display: none;
+  @container (height < 560px) {
+    .solver .solve-clue {
+      height: 48px;
+    }
+    .solver .solve-heading {
+      padding-block: 0;
+    }
   }
-}
-@container (height < 560px) {
-  .solver .solve-credit {
-    display: none;
+  @container (height < 350px) and (width >= 520px) {
+    .solver .solve-heading small {
+      display: none;
+    }
+    .solver .solve-heading button {
+      min-height: 30px;
+    }
+    .solver .board {
+      padding: 2px;
+    }
+    .solver footer {
+      padding-block: 0;
+    }
+    .solver .solve-clue {
+      height: 42px;
+    }
   }
-  .solver .work {
-    flex-direction: row;
-  }
-  .solver .work aside {
-    height: auto;
-    max-width: 40%;
+  @container (width < 355px) {
+    .solver .solve-checks b {
+      display: none;
+    }
+    .solver .solve-checks {
+      gap: 2px;
+    }
+    .solver footer button {
+      padding-inline: 3px;
+    }
   }
 }

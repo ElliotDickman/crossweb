@@ -126,3 +126,7 @@ NYT submission PDF names a layout based on the supplied 2020 sample. Author name
 ## Solver checks · 2026-12-20
 
 Check groups Square, Word and Puzzle. Each control has a full accessible name. Feedback includes coordinates for a square or the entry number and direction for a word. Correct so far applies to incomplete entries. Puzzle solved requires a full correct grid. Reviewed in desktop and narrow Chrome. VoiceOver and Issue 9 review remain open. Current catalog SHA-256 E4DEE1669768A83680D0C4500F13F2AEF2AA6559CBC2D293FA29EB80B346497A.
+
+## Mobile solver · 2026-12-20
+
+Keyboard opens the solver keypad. Done restores the clue list. The 123 and ABC keys switch the top row. Backspace names the erase key. Reviewed touch layouts in Chrome and WebKit. Physical phone, VoiceOver and Issue 9 reviews remain open. Current catalog SHA-256 39CF20223B0E577AF2C252C2E83BC55C56FB949B150CAC55E5BE2D0A80D2E7BF.

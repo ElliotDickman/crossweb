@@ -294,6 +294,8 @@ export const t = {
   minus: '−',
   fitShort: 'Fit',
   keyboard: 'Keyboard',
+  digitsKey: '123',
+  lettersKey: 'ABC',
   done: 'Done',
   gridInput: 'Type in the grid',
   app: 'Crossweb',

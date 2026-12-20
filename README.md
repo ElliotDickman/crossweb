@@ -15,7 +15,7 @@ Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address 
 - Locked letters are bold on a lightly shaded background in the editor. Author shading and selection colors take precedence. Print output excludes lock indicators.
 - View → Theme previews Classic, Ink, Paper, Sage, Midnight and Neon. System follows the device appearance, using Classic in light mode and Midnight in dark mode. Select OK to keep a theme in this browser or press Escape to cancel. Themes apply only to the editor display.
 - View → All caps displays fill in uppercase by default. Turn it off to see the original spelling. This browser remembers the setting. It affects the editor and solution view. Browser print and every item in Export use uppercase fill. File → Download project preserves original spelling, as do local saves and copied text.
-- On a phone, tap an open square to type. Tap the active square again or tap Across or Down to change direction. Tap Done to close the keyboard. Tap Keyboard to resume.
+- In the editor on a phone, tap an open square to type. Tap the active square again or tap Across or Down to change direction. Tap Done to close the keyboard. Tap Keyboard to resume.
 - Pinch the grid or tap + and − to zoom. Drag with one finger to pan when Block tool is off. Tap Fit to restore the grid size.
 - Use Period for a symmetric block or turn on Block tool and drag. Shift+arrows or drag selects a rectangle. Edit contains other selection and region commands. Copy and Paste preserve grid cells and style within the editor. Copy text gives a plain representation. A dot is a blank and a hash is a block in copied text. Paste text into open squares, using one line along the entry or multiple lines by row.
 - Use Grid to lock a cell, the current entry or the layout. Multiple lock sources can protect one cell. Use Clues to edit the active clue or retrieve text from a previous span.
@@ -24,6 +24,8 @@ Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address 
 ## Solve and share
 
 Select View → Solve to try the current puzzle. Select Editor to return to construction. Click a clue or square to start. Click the active square again or press Space to switch directions. Tab and Shift+Tab move through Across entries and then Down entries. Use Rebus for multiple letters in a cell. For a puzzle with a complete solution, use Check → Square, Word or Puzzle at any time. Word checks the current Across or Down entry. Blanks are ignored. A red × marks each incorrect square until you edit it.
+
+On a phone, tap a square or clue to select it. Tap Keyboard to replace the clue list with the solver keypad. Use 123 for digits and ABC for letters. Tap Done to restore the list. The current clue stays above the grid. Tap it to switch directions.
 
 To share, finish the grid, save it online and open File → Online puzzles. Expand Share puzzle on the active puzzle, select Create link and then Copy link. Anyone with the link can solve without an account. Sharing includes the grid, clues, title, author and copyright. The server compares only submitted guesses and returns the positions of incorrect squares. Players can infer letters by checking repeated guesses. The public response excludes constructor notes, private clue drafts, displaced clues and the answer key.
 

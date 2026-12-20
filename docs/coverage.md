@@ -12,6 +12,7 @@ L1 | Protect cells, spans and pattern | 1 | model | locked | Gate 1 mirrored edi
 C1 | Match and recover clues | 1 | model | split | Gate 1 renumber and undo, retrieve clue | B
 E1 | Menus, keyboard, panes, views | 1 | main | styles, rebus | keyboard, pane, views, manual Mac | B, Mac open
 D9 | Vercel production migrations | Post-8 | vercel.json, scripts/migrate, scripts/migrations, db | local PostgreSQL with existing sample puzzle | upgrade, preserve row, repeat without changes | Local PGlite rehearsal, Vercel and Neon deployment open
+S11 | Mobile solver | Post-8 | Solver, solver.css | 15×15 and 21×21 local share responses | tap, type, digits, erase, change direction, check, Done, rotate | Chrome and WebKit touch previews, 320 to 780 px, physical phones and VoiceOver open
 S10 | Check square, word and partial puzzle | Post-8 | Solver, solve, puzzles API | styled CAT/ARE/TEN | check only filled squares, correct errors, change direction, edit before reply, stale revision, complete | B in Chrome at desktop and phone widths with temporary PostgreSQL and simulated account. Live deployment, VoiceOver and physical devices open
 S9 | Local solving and shared versions | Post-8 | Solver, solve, Online, puzzles API, db | original CAT/ARE/TEN, partial 15×15 | open, enter letters, Tab, check, return to editor, share, update, stale check, revoke | B in Chrome using temporary PostgreSQL and simulated account, live deployment, VoiceOver and device checks open
 E12 | Separate selections and whole words | 1 | main | partial 15×15 | toggle cell, add and shrink rectangle, style groups, select Across and Down, add second word | B in Mac Chrome, Safari and VoiceOver open
@@ -43,3 +44,5 @@ U3 | Private online puzzles | Post-8 | Online, cloud, api/puzzles, db/puzzles | 
 See docs/release.md for the manual matrix and timing probe. See docs/formats.md for external checks.
 
 Original drafts in fixtures/grids.mjs and expected.json were written for this repository. No third-party data or fonts bundled. Coordinates are zero-based row-major. Extras describe setup, including the deliberately impossible list. External puzzle files, expected values and screenshots remain unavailable. Keep permission records and private comparisons in ignored private/. CCW and compiled lists are gaps. No parity claim.
+
+S11 follow-up · Confirmed physical key input without a keypad on a narrow touch desktop and keypad availability on a simulated iPhone in Chrome. Device identification uses browser-reported platform and touch capabilities.
