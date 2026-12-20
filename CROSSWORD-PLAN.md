@@ -47,6 +47,8 @@ Keep the grid fixed while candidate counts or messages change. On narrow windows
 | Input in the grid | Result |
 |---|---|
 | Click a white square, click again | Select it, then switch direction. Use the only entry if there is one. |
+| Command or Ctrl with click or drag | Toggle a cell or add a rectangle. Hold Shift with Command or Ctrl and click to add an entry in the active direction. |
+| Shift+Space | Select the current entry. Use Shift+Enter if Space moves to the next entry. |
 | Letter, Backspace, Delete | Write and advance, erase and move back, or clear in place. Skip locked cells on advance. Never skip a conflicting pasted character. |
 | Arrows, Space, Tab or Shift+Tab | Move by square, switch direction, or move to the next or previous entry. Visit all Across entries in grid order, then all Down entries. Wrap in both directions. Provide a way out of grid navigation with Escape. |
 | Period or drag with block tool | Toggle a block or paint one state per stroke. Preview all symmetry partners. |

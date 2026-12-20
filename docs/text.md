@@ -110,3 +110,7 @@ Keyboard opens the input for the selected square. Done ends grid input. Type in 
 ## Cell style · 2026-12-20
 
 Background color replaces Shade. Highlight groups seven named color choices. Mixed indicates different values in a selection. The selection note describes which settings change. The grid announces Circle, Outline and Highlight. Reviewed the dialog in desktop and narrow Chrome windows. VoiceOver and Issue 9 review remain open. Current catalog SHA-256 C6BE10433C15D0BDB93EAB756D244B3CB501695DB8EEDC65FB3BA82D08D76D3B.
+
+## Grid selection · 2026-12-20
+
+The Edit menu and the cell menu show the current shortcut for Entry. Keyboard shortcuts describes how to add cells, rectangles and words. Issue 9 and VoiceOver review remain open. Current catalog SHA-256 1774745FE3251F75AFE0EB157211D95DC07CCAD55EEA9169AC1FB2B0474012BA.

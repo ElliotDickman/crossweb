@@ -60,6 +60,8 @@ type View = 'editor' | 'blank' | 'solution'
 const keyOptions = { ' ': t.space, '.': t.period, Tab: t.tab, Enter: t.enter, '/': '/', ';': ';' }
 const standard = { block: '.', switch: ' ', next: 'Tab' }
 const compiler = { block: ' ', switch: 'Tab', next: '.' }
+// Preserve Shift + the next-entry key for backward navigation.
+const wordKey = (bindings: typeof standard) => bindings.next === ' ' ? 'Enter' : ' '
 function readKeys() {
   try {
     const keys = JSON.parse(localStorage.getItem('bindings') || 'null')
@@ -175,6 +177,7 @@ function App() {
   const binding = (key: string) => keyOptions[key as keyof typeof keyOptions]
   const hints = {
     ...shortcuts,
+    entry: '⇧' + binding(wordKey(keys)),
     focusPane: t.focusKey,
     erase: t.backspace,
     block: binding(keys.block),
@@ -275,6 +278,20 @@ function App() {
   const gestures = useGridTouch(board, zoom, size, setZoom, () => setStroke(undefined))
   const focusGrid = useRef(true),
     anchor = useRef(0)
+  const additive = useRef<{ start: number; base: number[] } | null>(null)
+  useEffect(() => {
+    const end = () => {
+      additive.current = null
+    }
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+    window.addEventListener('blur', end)
+    return () => {
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+      window.removeEventListener('blur', end)
+    }
+  }, [])
   const loading = ws.status === 'loading'
   useEffect(() => {
     if (
@@ -334,6 +351,24 @@ function App() {
     setMessage(undefined)
     setConflict(undefined)
     focus()
+  }
+  function addCells(j: number, base: number[], group: number[]) {
+    go(j)
+    select([...new Set([...base, ...group])].sort((a, b) => a - b))
+  }
+  function startGroup(j: number, wholeWord: boolean) {
+    if (wholeWord) {
+      const crossing = grid.crossing[j]
+      const hit = crossing[dir] ?? crossing.across ?? crossing.down
+      if (hit) addCells(j, selected, p.entries[hit.slot].at)
+      return
+    }
+    additive.current = { start: j, base: selected }
+    if (selected.includes(j) && selected.length > 1) {
+      const remaining = selected.filter((k) => k !== j)
+      go(i === j ? remaining[remaining.length - 1] : i)
+      select(remaining)
+    } else addCells(j, selected, [j])
   }
   function reset() {
     setMode(undefined)
@@ -765,6 +800,7 @@ function App() {
         go(i)
         break
       case 'entry':
+        anchor.current = i
         select(e!.at)
         break
       case 'area':
@@ -907,6 +943,8 @@ function App() {
     else if (key === 'Escape') {
       if (stroke) setStroke(undefined)
       else command('exit')
+    } else if (editing && ev.shiftKey && key === wordKey(keys)) {
+      command('entry')
     } else if (
       key === keys.next ||
       (ev.shiftKey &&
@@ -1232,6 +1270,11 @@ function App() {
                 </select>
               </label>
             ))}
+            <div>
+              {t.selectWord} <kbd>{'⇧' + binding(wordKey(draftKeys))}</kbd>
+            </div>
+            <div>{t.selectGroups}</div>
+            <div>{t.addWord}</div>
             {new Set(Object.values(draftKeys)).size !== 3 && <span role="alert">{t.duplicate}</span>}
           </>
         )
@@ -1362,7 +1405,7 @@ function App() {
           </label>
         )
       case 'tools':
-        return (['find', ...cellMenu] as Command[]).map((k) => commandButton(k))
+        return (['find', 'entry', ...cellMenu] as Command[]).map((k) => commandButton(k))
       case 'style': {
         const open = selected.filter((j) => !p.cells[j].block)
         const sample = open.includes(i) ? i : open[0]
@@ -1841,6 +1884,7 @@ function App() {
             role="grid"
             className={tool ? 'painting' : undefined}
             aria-label={t.grid}
+            aria-multiselectable={editing}
             aria-rowcount={h}
             aria-colcount={w}
             style={{ width: w * size, fontSize: size, ['--print' as string]: 90 / w + 'vw' }}
@@ -1926,7 +1970,12 @@ function App() {
                       style={cellPaint(c)}
                       onContextMenu={(ev) => {
                         ev.preventDefault()
-                        go(j)
+                        // macOS can also send a context menu event for Control-click.
+                        if (editing && ev.ctrlKey) return
+                        if (selected.includes(j)) {
+                          setCursor(j)
+                          anchor.current = j
+                        } else go(j)
                         setDialog('tools')
                       }}
                       onPointerDown={(ev) => {
@@ -1934,7 +1983,9 @@ function App() {
                         touch.current = ev.pointerType === 'touch'
                         ev.preventDefault()
                         if (touch.current && !tool) return
-                        if (tool && editing) {
+                        if (editing && (ev.metaKey || ev.ctrlKey)) {
+                          startGroup(j, ev.shiftKey)
+                        } else if (tool && editing) {
                           setStroke({ indices: [j], block: !c.block })
                           go(j)
                         } else
@@ -1946,10 +1997,16 @@ function App() {
                       }}
                       onPointerEnter={(ev) => {
                         if (ev.pointerType === 'touch') return
+                        const drag = additive.current
+                        if (drag && ev.buttons === 1) {
+                          addCells(j, drag.base, rectangle(p, drag.start, j))
+                          return
+                        }
                         const activeStroke = currentStroke.current
                         if (activeStroke && !activeStroke.indices.includes(j))
                           setStroke({ ...activeStroke, indices: [...activeStroke.indices, j] })
-                        else if (!tool && ev.buttons === 1 && editing) go(j, dir, true)
+                        else if (!tool && ev.buttons === 1 && editing && !ev.ctrlKey && !ev.metaKey)
+                          go(j, dir, true)
                       }}
                       onClick={(ev) => {
                         if (touch.current && !tool && ev.detail) {
