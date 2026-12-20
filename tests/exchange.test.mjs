@@ -30,3 +30,17 @@ test('PUZ preserves clue order, circles and multiple rebuses, checks all section
   assert(losses(create(3, 3), true).blocked.length)
   assert(losses({ ...sample, title: '💡' }, true).blocked.length)
 })
+
+test('PUZ exports uppercase rebuses and preserves original fill and clues', () => {
+  const p = edit(sample, (d) => {
+    d.cells[0].token = 'ch'
+    d.cells[0].display = 'c'
+    d.cells[1].token = 'a'
+  })
+  const exported = readPuz(writePuz(p)).project
+  assert.equal(exported.cells[0].token, 'CH')
+  assert.equal(exported.cells[0].display, 'C')
+  assert.equal(exported.cells[1].token, 'A')
+  assert.equal(exported.entries[0].clue, p.entries[0].clue)
+  assert.equal(p.cells[0].token, 'ch')
+})

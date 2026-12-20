@@ -200,7 +200,7 @@ export function writeXml(p: Project) {
         '" y="' +
         y(i) +
         '" ' +
-        (c.block ? 'type="block"' : 'solution="' + esc(c.token) + '"') +
+        (c.block ? 'type="block"' : 'solution="' + esc(c.token.toUpperCase()) + '"') +
         (n ? ' number="' + esc(String(n)) + '"' : '') +
         (c.circle ? ' background-shape="circle"' : '') +
         (c.shade ? ' background-color="' + esc(c.shade) + '"' : '') +

@@ -789,6 +789,9 @@ button.active.down:focus {
   display: none;
 }
 @media print {
+  [role='gridcell'] span {
+    text-transform: uppercase;
+  }
   .onScreen {
     display: none;
   }

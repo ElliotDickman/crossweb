@@ -628,7 +628,7 @@ function App() {
       'keys',
       'exit',
     ],
-    export: ['download', 'puz', 'xml', 'pdf'],
+    export: ['exportProject', 'puz', 'xml', 'pdf'],
   }
   const readOnly: Command[] = [
     'account',
@@ -639,6 +639,7 @@ function App() {
     'recovery',
     'saveCopy',
     'download',
+    'exportProject',
     'patterns',
     'export',
     'puz',
@@ -731,6 +732,20 @@ function App() {
           })
           .catch(() => setMessage('failed'))
         break
+      case 'exportProject': {
+        const exported = {
+          ...p,
+          cells: p.cells.map((c) => ({
+            ...c,
+            token: c.token.toUpperCase(),
+            display: c.display.toUpperCase(),
+          })),
+          entries: p.entries.map((e) => ({ ...e, answer: e.answer.map((token) => token.toUpperCase()) })),
+        }
+        if (new Blob([JSON.stringify(exported)]).size > limit) setMessage('large')
+        else download(exported)
+        break
+      }
       case 'download':
       case 'export':
         download(p)

@@ -1,4 +1,4 @@
-export const formats = ['blank', 'solution', 'manuscript', 'answers', 'cover'] as const
+export const formats = ['blank', 'solution', 'manuscript', 'answers', 'cover', 'nyt'] as const
 export const fields = [
   'byline',
   'email',
@@ -11,7 +11,10 @@ export const fields = [
   'published',
 ] as const
 export type Contact = Record<(typeof fields)[number], string>
+export const authorFields = ['byline', 'address', 'email'] as const
 export const profile = {
+  sample:
+    'https://static01.nyt.com/packages/other/crossword/puzzle-media/shared/Sample-Submission-2020.pdf',
   version: 1,
   name: 'nyt',
   verified: false,

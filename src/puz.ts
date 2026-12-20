@@ -134,12 +134,13 @@ export function writePuz(p: Project) {
         if (c.circle) flags[i] = 128
         if (c.block) return '.'
         check(c.token && c.token !== '.' && c.token !== '-' && !/[;\0]/.test(c.token))
-        const letter = c.display || c.token[0]
+        const token = c.token.toUpperCase()
+        const letter = c.display.toUpperCase() || token[0]
         check(letter.length === 1 && !/[.\-\x00-\x1f]/.test(letter))
-        if (c.token.length > 1 || letter !== c.token) {
-          if (!tokens.includes(c.token)) tokens.push(c.token)
+        if (token.length > 1 || letter !== token) {
+          if (!tokens.includes(token)) tokens.push(token)
           check(tokens.length <= 255)
-          index[i] = tokens.indexOf(c.token) + 1
+          index[i] = tokens.indexOf(token) + 1
         }
         return letter
       })

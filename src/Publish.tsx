@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useMemo } from 'react'
 import { t } from './text'
 import {
+  authorFields,
   formats,
   initial,
   fields,
@@ -17,6 +18,7 @@ import './publish.css'
 
 type Preview = { url: string; blob: Blob; pages: number }
 const names = {
+  nyt: t.nytLayout,
   blank: t.pdfBlank,
   solution: t.pdfSolution,
   answers: t.pdfAnswers,
@@ -48,6 +50,14 @@ export function Publish({ p, close }: { p: Project; close: () => void }) {
   const issues = useMemo(() => proof(p), [p])
   const counts = new Map<string, number>()
   for (const issue of issues) counts.set(issue.label, (counts.get(issue.label) ?? 0) + 1)
+  const nyt = format === 'nyt'
+  function selectFormat(next: Output['format']) {
+    refresh()
+    choose(next)
+    setSubmission(false)
+    if (next === 'nyt' && contact.byline === undefined && p.author)
+      update({ ...contact, byline: p.author })
+  }
   const grid = format === 'blank' || format === 'solution'
   const columns = format !== 'solution' && format !== 'cover'
   const layout = useMemo(
@@ -60,14 +70,14 @@ export function Publish({ p, close }: { p: Project; close: () => void }) {
     }),
     [settings, columns, format, grid],
   )
-  const visible = fields.filter(
-    (k) => !settings.anonymous || !['byline', 'phone', 'email', 'address'].includes(k),
-  )
+  const visible = nyt
+    ? authorFields
+    : fields.filter((k) => !settings.anonymous || !['byline', 'phone', 'email', 'address'].includes(k))
   const included =
     [
-      settings.pdfTitle && p.title && t.title,
-      settings.includeAuthor && !settings.anonymous && p.author && t.author,
-      ...(format === 'cover' ? visible.filter((k) => contact[k]).map((k) => t[k]) : []),
+      !nyt && settings.pdfTitle && p.title && t.title,
+      !nyt && settings.includeAuthor && !settings.anonymous && p.author && t.author,
+      ...(format === 'cover' || nyt ? visible.filter((k) => contact[k]).map((k) => t[k]) : []),
     ]
       .filter(Boolean)
       .join(', ') || t.none
@@ -108,7 +118,14 @@ export function Publish({ p, close }: { p: Project; close: () => void }) {
         worker?.terminate()
         fail(t.pdfError)
       }
-      worker.postMessage({ project: p, options: { settings: layout, format, contact } })
+      worker.postMessage({
+        project: p,
+        options: {
+          settings: format === 'nyt' ? { ...initial, anonymous: false } : layout,
+          format,
+          contact,
+        },
+      })
     }, 250)
     return () => {
       clearTimeout(timer)
@@ -152,12 +169,26 @@ export function Publish({ p, close }: { p: Project; close: () => void }) {
       </label>
     )
   }
+  const contactLabel = (k: keyof Contact) =>
+    nyt && k === 'byline' ? t.nytName : nyt && k === 'address' ? t.nytAddress : t[k]
+  const missing = authorFields.filter((k) => !contact[k]?.trim()).map(contactLabel)
+  async function saveContact() {
+    try {
+      const saved = nyt ? await localData<Partial<Contact>>('contact') : undefined
+      const keys = nyt ? authorFields : fields.slice(0, 4)
+      await localData('contact', { ...saved, ...Object.fromEntries(keys.map((k) => [k, contact[k]])) })
+      say(t.saved)
+    } catch {
+      say(t.failed)
+    }
+  }
   function downloadChecklist() {
     const lines = [
       t.generic,
       t.pdfNoRules,
       file,
       names[format],
+      ...(nyt && missing.length ? [t.nytMissing + ' · ' + missing.join(', ')] : []),
       t.pdfDimensions + ' · ' + size,
       t.included + ' · ' + included,
       t.pdfReview + ' · ' + issues.length,
@@ -170,7 +201,7 @@ export function Publish({ p, close }: { p: Project; close: () => void }) {
   function download() {
     if (!preview) return
     saveFile(preview.blob, file)
-    localData('print', layout).catch(() => say(t.failed))
+    if (!nyt) localData('print', layout).catch(() => say(t.failed))
   }
   return (
     <dialog ref={modal} className="publication" onCancel={close} aria-label={t.pdfExport}>
@@ -198,10 +229,7 @@ export function Publish({ p, close }: { p: Project; close: () => void }) {
                   {t.fileType}
                   <select
                     value={format}
-                    onChange={(e) => {
-                      refresh()
-                      choose(e.target.value as Output['format'])
-                    }}
+                    onChange={(e) => selectFormat(e.target.value as Output['format'])}
                   >
                     {formats.map((k) => (
                       <option key={k} value={k}>
@@ -215,81 +243,102 @@ export function Publish({ p, close }: { p: Project; close: () => void }) {
                   <input value={filename} onChange={(e) => name(e.target.value)} />
                 </label>
               </section>
-              <section>
-                <div className="pdf-heading">
-                  <strong>{t.pdfLayout}</strong>
-                  <button
-                    onClick={() =>
-                      change({
-                        ...initial,
-                        anonymous: settings.anonymous,
-                        includeAuthor: settings.includeAuthor,
-                        pdfTitle: settings.pdfTitle,
-                      })
-                    }
-                  >
-                    {t.pdfReset}
-                  </button>
-                </div>
-                <div className="pdf-pair">
-                  <label>
-                    {t.paper}
-                    <select value={settings.paper} onChange={(e) => change({ paper: e.target.value })}>
-                      {(['letter', 'a4', 'custom'] as const).map((k) => (
-                        <option key={k} value={k}>
-                          {t[k]}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  {number('margin')}
-                  {settings.paper === 'custom' && (
-                    <>
-                      {number('width')}
-                      {number('height')}
-                    </>
-                  )}
-                  {format !== 'solution' && number('fontSize')}
-                  {columns && number('columns')}
-                </div>
-                {grid && (
-                  <div className="pdf-pair">
-                    <label className="pdf-toggle">
-                      <input
-                        type="checkbox"
-                        checked={!settings.cellSize}
-                        onChange={(e) => change({ cellSize: e.target.checked ? 0 : 24 })}
-                      />
-                      {t.pdfFit}
-                    </label>
-                    {!!settings.cellSize && number('cellSize')}
-                  </div>
-                )}
-                <div className="pdf-pair">
-                  {format !== 'cover' && toggle('numbered')}
-                  {grid && toggle('grayscale')}
-                </div>
-              </section>
-              <section>
-                <strong>{t.pdfDetails}</strong>
-                <div className="pdf-pair">
-                  {toggle('pdfTitle')}
-                  {toggle('anonymous')}
-                  {!settings.anonymous && toggle('includeAuthor')}
-                </div>
-                {settings.anonymous ? (
-                  <small>{t.pdfPersonal}</small>
-                ) : (
-                  settings.includeAuthor && !p.author && <small>{t.pdfMissingAuthor}</small>
-                )}
-                <small>
-                  {t.included} · {included}
-                </small>
-              </section>
-              {format === 'cover' && (
+              {nyt ? (
                 <section>
-                  <strong>{t.pdfContact}</strong>
-                  {!settings.anonymous && (
+                  <strong>{t.nyt}</strong>
+                  <small>{t.nytDescription}</small>
+                  <a href={profile.sample} target="_blank" rel="noreferrer">
+                    {t.nytSample}
+                  </a>
+                </section>
+              ) : (
+                <>
+                  {' '}
+                  <section>
+                    <div className="pdf-heading">
+                      <strong>{t.pdfLayout}</strong>
+                      <button
+                        onClick={() =>
+                          change({
+                            ...initial,
+                            anonymous: settings.anonymous,
+                            includeAuthor: settings.includeAuthor,
+                            pdfTitle: settings.pdfTitle,
+                          })
+                        }
+                      >
+                        {t.pdfReset}
+                      </button>
+                    </div>
+                    <div className="pdf-pair">
+                      <label>
+                        {t.paper}
+                        <select
+                          value={settings.paper}
+                          onChange={(e) => change({ paper: e.target.value })}
+                        >
+                          {(['letter', 'a4', 'custom'] as const).map((k) => (
+                            <option key={k} value={k}>
+                              {t[k]}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      {number('margin')}
+                      {settings.paper === 'custom' && (
+                        <>
+                          {number('width')}
+                          {number('height')}
+                        </>
+                      )}
+                      {format !== 'solution' && number('fontSize')}
+                      {columns && number('columns')}
+                    </div>
+                    {grid && (
+                      <div className="pdf-pair">
+                        <label className="pdf-toggle">
+                          <input
+                            type="checkbox"
+                            checked={!settings.cellSize}
+                            onChange={(e) => change({ cellSize: e.target.checked ? 0 : 24 })}
+                          />
+                          {t.pdfFit}
+                        </label>
+                        {!!settings.cellSize && number('cellSize')}
+                      </div>
+                    )}
+                    <div className="pdf-pair">
+                      {format !== 'cover' && toggle('numbered')}
+                      {grid && toggle('grayscale')}
+                    </div>
+                  </section>
+                  <section>
+                    <strong>{t.pdfDetails}</strong>
+                    <div className="pdf-pair">
+                      {toggle('pdfTitle')}
+                      {toggle('anonymous')}
+                      {!settings.anonymous && toggle('includeAuthor')}
+                    </div>
+                    {settings.anonymous ? (
+                      <small>{t.pdfPersonal}</small>
+                    ) : (
+                      settings.includeAuthor && !p.author && <small>{t.pdfMissingAuthor}</small>
+                    )}
+                    <small>
+                      {t.included} · {included}
+                    </small>
+                  </section>
+                </>
+              )}
+              {(format === 'cover' || nyt) && (
+                <section>
+                  <strong>{nyt ? t.contact : t.pdfContact}</strong>
+                  {nyt && missing.length > 0 && (
+                    <small>
+                      {t.nytMissing} · {missing.join(', ')}
+                    </small>
+                  )}
+                  {(nyt || !settings.anonymous) && (
                     <div className="pdf-actions">
                       <button
                         onClick={() =>
@@ -305,23 +354,12 @@ export function Publish({ p, close }: { p: Project; close: () => void }) {
                       >
                         {t.useContact}
                       </button>
-                      <button
-                        onClick={() =>
-                          localData(
-                            'contact',
-                            Object.fromEntries(fields.slice(0, 4).map((k) => [k, contact[k]])),
-                          )
-                            .then(() => say(t.saved))
-                            .catch(() => say(t.failed))
-                        }
-                      >
-                        {t.saveContact}
-                      </button>
+                      <button onClick={saveContact}>{t.saveContact}</button>
                     </div>
                   )}
                   {visible.map((k) => (
                     <label key={k}>
-                      {t[k]}
+                      {contactLabel(k)}
                       <textarea
                         rows={2}
                         value={contact[k] ?? ''}
@@ -337,7 +375,7 @@ export function Publish({ p, close }: { p: Project; close: () => void }) {
             </div>
             <div hidden={!submission}>
               <section>
-                <strong>{t.generic}</strong>
+                <strong>{nyt ? t.nytLayout : t.generic}</strong>
                 <div>
                   {t.pdfReview} · {issues.length}
                 </div>
@@ -351,7 +389,11 @@ export function Publish({ p, close }: { p: Project; close: () => void }) {
               </section>
               <section>
                 <strong>{t.nyt}</strong>
-                <small>{t.unverified}</small>
+                <small>{t.nytInfo}</small>
+                <button onClick={() => selectFormat('nyt')}>{t.nytUse}</button>
+                <a href={profile.sample} target="_blank" rel="noreferrer">
+                  {t.nytSample}
+                </a>
                 <a href={profile.source} target="_blank" rel="noreferrer">
                   {t.pdfGuidelines}
                 </a>

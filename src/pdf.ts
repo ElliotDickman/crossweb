@@ -1,15 +1,27 @@
 import { darkShade } from './cellPaint.ts'
-import { PDFDocument, rgb, type PDFPage, type PDFFont } from 'pdf-lib'
+import { submissionClues } from './submission.ts'
+import { PDFDocument, StandardFonts, rgb, type PDFPage, type PDFFont } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import { scan, type Project } from './model.ts'
-import { fields, type Output } from './printSettings.ts'
+import { fields, initial, authorFields, type Output } from './printSettings.ts'
 import { references } from './proof.ts'
 import { t } from './text.ts'
 export async function render(p: Project, options: Output, files: Uint8Array[]) {
-  const { settings: s, format, contact } = options
+  const { format, contact } = options
+  const nyt = format === 'nyt'
+  const s = nyt
+    ? { ...initial, margin: 36, pdfTitle: false, anonymous: options.settings.anonymous }
+    : options.settings
   const doc = await PDFDocument.create({ updateMetadata: false })
   doc.registerFontkit(fontkit)
-  const fonts = await Promise.all(files.map((bytes) => doc.embedFont(bytes, { subset: true })))
+  const fonts = nyt
+    ? [
+        StandardFonts.TimesRoman,
+        StandardFonts.TimesRomanBold,
+        StandardFonts.TimesRomanItalic,
+        StandardFonts.TimesRomanBoldItalic,
+      ].map((f) => doc.embedStandardFont(f))
+    : await Promise.all(files.map((bytes) => doc.embedFont(bytes, { subset: true })))
   const supported = fonts.map((f) => new Set(f.getCharacterSet()))
   const width = s.paper === 'letter' ? 612 : s.paper === 'a4' ? 595.28 : s.width
   const height = s.paper === 'letter' ? 792 : s.paper === 'a4' ? 841.89 : s.height
@@ -66,7 +78,8 @@ export async function render(p: Project, options: Output, files: Uint8Array[]) {
     page = doc.addPage([width, height])
     y = top
     column = 0
-    draw(String(doc.getPageCount()), m, m, 9)
+    if (!nyt) draw(String(doc.getPageCount()), m, m, 9)
+    return page
   }
   addPage()
   for (const value of [s.pdfTitle ? p.title : '', !s.anonymous && s.includeAuthor ? p.author : '']) {
@@ -77,8 +90,19 @@ export async function render(p: Project, options: Output, files: Uint8Array[]) {
   }
   const { numbers } = scan(p)
   const numbered = (i: number) => p.cells[i].label || String(numbers.get(i) ?? '')
-  if (format === 'blank' || format === 'solution') {
-    const size = s.cellSize || Math.min(body / p.width, (y - min) / p.height, 40)
+  if (nyt && !s.anonymous) {
+    for (const key of authorFields) {
+      if (!contact[key]) continue
+      for (const line of contact[key]!.split(/\r\n?|\n/)) {
+        y -= 14
+        draw(line, m, y + 1, 14, fonts[1])
+      }
+    }
+    y -= 24
+  }
+  if (format === 'blank' || format === 'solution' || nyt) {
+    const size = s.cellSize || Math.min(body / p.width, (y - min) / p.height, nyt ? 23 : 40)
+    if (nyt) y = Math.min(y, 407 + (size * p.height) / 2)
     if (size < 8 || size * p.width > body + 0.01 || size * p.height > y - min + 0.01) throw RangeError()
     const left = (width - size * p.width) / 2
     p.cells.forEach((c, i) => {
@@ -120,13 +144,13 @@ export async function render(p: Project, options: Output, files: Uint8Array[]) {
       const number = s.numbered ? numbered(i) : ''
       if (number) {
         const offset = inset * 1.7
-        const fs = size * 0.22
+        const fs = size * (nyt ? 0.29 : 0.22)
         if (c.circle)
           page.drawRectangle({
             x: x + offset + 0.4,
             y: base + size * 0.74 - offset,
             width: measure(number, fonts[0], fs) + 1,
-            height: size * 0.22,
+            height: fs,
             color: paper,
           })
         draw(
@@ -139,11 +163,11 @@ export async function render(p: Project, options: Output, files: Uint8Array[]) {
           size - 2 - offset,
         )
       }
-      if (format === 'solution') {
-        const token = c.display || c.token
+      if (format === 'solution' || nyt) {
+        const token = (c.display || c.token).toUpperCase()
         if (!token) return
         const font = fonts[1],
-          fs = Math.min(size * 0.5, (size - 2) / measure(token, font, 1))
+          fs = Math.min(size * (nyt ? 0.65 : 0.5), (size - 2) / measure(token, font, 1))
         if (fs < 5) throw RangeError()
         draw(
           token,
@@ -157,6 +181,10 @@ export async function render(p: Project, options: Output, files: Uint8Array[]) {
       }
     })
     y -= size * p.height + 16
+  }
+  if (nyt) {
+    if (p.entries.length) submissionClues(p, fonts, numbered, addPage)
+    return { bytes: await doc.save(), pages: doc.getPageCount() }
   }
   const cols = format === 'cover' ? 1 : s.columns
   const colWidth = (body - 16 * (cols - 1)) / cols
@@ -235,7 +263,7 @@ export async function render(p: Project, options: Output, files: Uint8Array[]) {
       line(t[dir], '')
       for (const e of entries) {
         const refs = references(p, e, (a) => numbered(a.at[0]) + ' ' + t[a.dir])
-        const answer = e.answer.join('')
+        const answer = e.answer.join('').toUpperCase()
         const value =
           format === 'answers'
             ? answer

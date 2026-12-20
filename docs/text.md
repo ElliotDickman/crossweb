@@ -118,3 +118,7 @@ The Edit menu and the cell menu show the current shortcut for Entry. Keyboard sh
 ## PDF export · 2026-12-20
 
 PDF settings names the contents of each file and separates layout from document details. Anonymous hides author and contact fields. Submission tools distinguishes puzzle checks from publisher rules. The Times requirements remain unverified. Reviewed desktop controls, invalid input, anonymous fields and narrow layout in Chrome. Issue 9 and VoiceOver review remain open. Current catalog SHA-256 032C72AD3CDDE4DFBE5C863B5E2E32E59734DA9396A7907A21E09014AECD53F5.
+
+## NYT sample layout · 2026-12-20
+
+NYT submission PDF names a layout based on the supplied 2020 sample. Author name, Mailing address and Email identify the fields printed above the grid. Missing author details indicates incomplete fields without blocking a draft. Export project produces uppercase fill. Download project preserves source spelling. Chrome preview and download reviewed. VoiceOver and Issue 9 review remain open. Current catalog SHA-256 D5E2EE1371D698D053BB1AB0F7BFBB897AE800D99C0A192AC11EB01F1B1D0428.

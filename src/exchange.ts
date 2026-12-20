@@ -80,8 +80,8 @@ export function losses(p: Project, puz: boolean) {
       t.unsupported,
       cells(
         (c) =>
-          invalid(c.token + c.display) ||
-          c.display.length > 1 ||
+          invalid((c.token + c.display).toUpperCase()) ||
+          c.display.toUpperCase().length > 1 ||
           /[;\r\n]/.test(c.token) ||
           /^[.-]$/.test(c.display || c.token[0] || ''),
       ),
