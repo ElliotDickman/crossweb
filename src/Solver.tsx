@@ -1,3 +1,4 @@
+import { cellPaint } from './cellPaint'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useAppearance } from './Appearance'
 import { Rich } from './Clues'
@@ -310,21 +311,23 @@ export function Solver({
                         t.position(row + 1, col + 1),
                         active && entry && label(entry),
                         c.block ? t.block : answers[j] || t.empty,
+                        !c.block && c.circle && t.circle,
+                        !c.block && c.outline && t.border,
+                        !c.block && c.shade && t.highlightCell,
                       ]
                         .filter(Boolean)
                         .join(', ')}
                       className={[
                         c.block && 'black',
                         c.circle && 'circle',
+                        !c.block && (c.ink || c.numberInk || c.shade) && 'custom-color',
                         active && 'active',
                         active && dir,
                         entry?.at.includes(j) && 'run',
                       ]
                         .filter(Boolean)
                         .join(' ')}
-                      style={
-                        c.shade ? { backgroundColor: c.shade, color: shadeInk(c.shade) } : undefined
-                      }
+                      style={cellPaint(c)}
                       onClick={(ev) =>
                         go(
                           j,
@@ -335,9 +338,14 @@ export function Solver({
                     >
                       {!c.block && (
                         <>
-                          <small>{number}</small>
+                          <small style={{ color: c.numberInk }}>{number}</small>
                           {c.outline && <i className="outline" />}
-                          <span style={{ fontSize: Math.min(0.57, 1.18 / answers[j].length) + 'em' }}>
+                          <span
+                            style={{
+                              color: c.ink,
+                              fontSize: Math.min(0.57, 1.18 / answers[j].length) + 'em',
+                            }}
+                          >
                             {answers[j]}
                           </span>
                         </>
@@ -395,9 +403,4 @@ export function Solver({
       {p.copyright && <small className="solve-credit">{p.copyright}</small>}
     </main>
   )
-}
-
-function shadeInk(shade: string) {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(shade.slice(i, i + 2), 16))
-  return r * 0.299 + g * 0.587 + b * 0.114 < 135 ? 'white' : '#232527'
 }

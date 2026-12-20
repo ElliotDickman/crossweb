@@ -1,3 +1,5 @@
+import { CellStyle } from './CellStyle'
+import { applyStyle, cellPaint, type StylePatch } from './cellPaint'
 import { SharedPuzzle, Solver } from './Solver'
 import { Appearance, useAppearance } from './Appearance'
 import { Icon } from './Icon'
@@ -195,6 +197,7 @@ function App() {
       cross[direction] || (!cross.across && !cross.down) ? direction : cross.across ? 'across' : 'down'
   const slot = cross[dir]?.slot,
     e: Entry | undefined = slot === undefined ? undefined : p.entries[slot]
+  const [stylePatch, setStylePatch] = useState<StylePatch>({})
   const [selection, select] = useState<number[]>([]),
     selected = selection.length ? selection : [i]
   const marked = useMemo(() => new Set(selection.length > 1 ? selection : []), [selection])
@@ -625,6 +628,7 @@ function App() {
     return (
       (!editing && !readOnly.includes(k)) ||
       ((k === 'editClue' || k === 'lockEntry' || k === 'entry') && !e) ||
+      (k === 'style' && selected.every((j) => p.cells[j].block)) ||
       (k === 'rebus' && cell.block) ||
       (k === 'undo' && !ws.canUndo) ||
       (k === 'redo' && !ws.canRedo) ||
@@ -846,6 +850,10 @@ function App() {
           for (const j of selected) d.cells[j].token = d.cells[j].display = ''
         }, selected.length > 1)
         break
+      case 'style':
+        setStylePatch({})
+        setDialog(k)
+        break
       case 'reset':
         change((d) => {
           for (const j of selected) {
@@ -1042,21 +1050,7 @@ function App() {
         break
       case 'style':
         change((d) => {
-          for (const j of selected)
-            Object.assign(d.cells[j], {
-              circle: data.has('circle'),
-              shade: data.has('shade') ? value('color') : '',
-              label: value('label'),
-            })
-          for (const j of selected) {
-            const c = d.cells[j]
-            if (data.has('useInk')) c.ink = value('ink')
-            else delete c.ink
-            if (data.has('useNumber')) c.numberInk = value('numberInk')
-            else delete c.numberInk
-            if (data.has('outline')) c.outline = true
-            else delete c.outline
-          }
+          for (const j of selected) applyStyle(d.cells[j], stylePatch)
         }, selected.length > 1)
         break
       case 'symmetry':
@@ -1106,7 +1100,7 @@ function App() {
     }
   }
   function toolbar(
-    k: 'undo' | 'redo' | 'tool' | 'lock' | 'unlock' | 'editClue' | 'pane' | 'zoomIn' | 'zoomOut',
+    k: 'undo' | 'redo' | 'tool' | 'lock' | 'unlock' | 'editClue' | 'style' | 'pane' | 'zoomIn' | 'zoomOut',
   ) {
     const label = k === 'tool' || k === 'lock' || k === 'unlock' || k === 'editClue'
     return (
@@ -1369,50 +1363,19 @@ function App() {
         )
       case 'tools':
         return (['find', ...cellMenu] as Command[]).map((k) => commandButton(k))
-      case 'style':
+      case 'style': {
+        const open = selected.filter((j) => !p.cells[j].block)
+        const sample = open.includes(i) ? i : open[0]
         return (
-          <>
-            <label>
-              {t.circle}
-              <input type="checkbox" name="circle" defaultChecked={cell.circle} />
-            </label>
-            <label>
-              {t.shade}
-              <input type="checkbox" name="shade" defaultChecked={!!cell.shade} />
-              <input
-                type="color"
-                aria-label={t.shade}
-                name="color"
-                defaultValue={cell.shade || '#dddddd'}
-              />
-            </label>
-            {field('label', cell.label)}
-            <label>
-              {t.letterColor}
-              <input name="useInk" type="checkbox" defaultChecked={!!cell.ink} />
-              <input
-                aria-label={t.letterColor}
-                name="ink"
-                type="color"
-                defaultValue={cell.ink ?? '#000000'}
-              />
-            </label>
-            <label>
-              {t.numberColor}
-              <input name="useNumber" type="checkbox" defaultChecked={!!cell.numberInk} />
-              <input
-                aria-label={t.numberColor}
-                name="numberInk"
-                type="color"
-                defaultValue={cell.numberInk ?? '#000000'}
-              />
-            </label>
-            <label>
-              {t.border}
-              <input type="checkbox" name="outline" defaultChecked={cell.outline} />
-            </label>
-          </>
+          <CellStyle
+            cells={open.map((j) => p.cells[j])}
+            cell={p.cells[sample]}
+            number={grid.numbers.get(sample)}
+            patch={stylePatch}
+            update={setStylePatch}
+          />
         )
+      }
       case 'rebus':
         return (
           <>
@@ -1788,6 +1751,7 @@ function App() {
         <b />
         {toolbar('tool')}
         {toolbar(cell.locked ? 'unlock' : 'lock')}
+        {toolbar('style')}
         {toolbar('editClue')}
         <b />
         <div className="grid-zoom">
@@ -1922,6 +1886,9 @@ function App() {
                     active && !e ? t[dir] : '',
                     c.block ? t.block : view === 'blank' ? t.empty : showFill(c.token) || t.empty,
                     editing && (locked ? t.locked : t.unlocked),
+                    !c.block && c.circle && t.circle,
+                    !c.block && c.outline && t.border,
+                    !c.block && c.shade && t.highlightCell,
                   ]
                     .filter(Boolean)
                     .join(', ')
@@ -1956,19 +1923,7 @@ function App() {
                       ]
                         .filter(Boolean)
                         .join(' ')}
-                      style={{
-                        ['--paper' as string]: c.block ? 'black' : c.shade || 'white',
-                        backgroundColor: c.block ? undefined : c.shade || undefined,
-                        color:
-                          !c.block &&
-                          c.shade &&
-                          parseInt(c.shade.slice(1, 3), 16) * 0.299 +
-                            parseInt(c.shade.slice(3, 5), 16) * 0.587 +
-                            parseInt(c.shade.slice(5), 16) * 0.114 <
-                            135
-                            ? 'white'
-                            : undefined,
-                      }}
+                      style={cellPaint(c)}
                       onContextMenu={(ev) => {
                         ev.preventDefault()
                         go(j)

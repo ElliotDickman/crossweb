@@ -1,3 +1,4 @@
+import { darkShade } from './cellPaint.ts'
 import { PDFDocument, rgb, type PDFPage, type PDFFont } from 'pdf-lib'
 import fontkit from '@pdf-lib/fontkit'
 import { scan, type Project } from './model.ts'
@@ -83,36 +84,61 @@ export async function render(p: Project, options: Output, files: Uint8Array[]) {
     p.cells.forEach((c, i) => {
       const x = left + (i % p.width) * size,
         base = y - (Math.floor(i / p.width) + 1) * size
+      const paper = c.block ? black : c.shade ? color(c.shade) : rgb(1, 1, 1)
       page.drawRectangle({
         x,
         y: base,
         width: size,
         height: size,
-        color: c.block ? black : c.shade ? color(c.shade) : rgb(1, 1, 1),
-        borderWidth: c.outline ? 1.6 : 0.55,
+        color: paper,
+        borderWidth: 0.55,
         borderColor: black,
       })
       if (c.block) return
+      const foreground = darkShade(c.shade) ? rgb(1, 1, 1) : black
+      const inset = c.outline ? Math.min(1.2, size * 0.05) : 0
+      if (inset) {
+        page.drawRectangle({
+          x: x + inset,
+          y: base + inset,
+          width: size - 2 * inset,
+          height: size - 2 * inset,
+          borderWidth: inset * 1.4,
+          borderColor: foreground,
+        })
+      }
       if (c.circle)
         page.drawCircle({
           x: x + size / 2,
           y: base + size / 2,
           size: size * 0.46,
           borderWidth: 0.6,
-          borderColor: black,
+          borderColor: foreground,
           opacity: 0,
           borderOpacity: 1,
         })
-      if (s.numbered)
+      const number = s.numbered ? numbered(i) : ''
+      if (number) {
+        const offset = inset * 1.7
+        const fs = size * 0.22
+        if (c.circle)
+          page.drawRectangle({
+            x: x + offset + 0.4,
+            y: base + size * 0.74 - offset,
+            width: measure(number, fonts[0], fs) + 1,
+            height: size * 0.22,
+            color: paper,
+          })
         draw(
-          numbered(i),
-          x + 1,
-          base + size * 0.76,
-          size * 0.22,
+          number,
+          x + 1 + offset,
+          base + size * 0.76 - offset,
+          fs,
           fonts[0],
-          c.numberInk ? color(c.numberInk) : black,
-          size - 2,
+          c.numberInk ? color(c.numberInk) : foreground,
+          size - 2 - offset,
         )
+      }
       if (format === 'solution') {
         const token = c.display || c.token
         if (!token) return
@@ -125,7 +151,7 @@ export async function render(p: Project, options: Output, files: Uint8Array[]) {
           base + size * 0.15,
           fs,
           font,
-          c.ink ? color(c.ink) : black,
+          c.ink ? color(c.ink) : foreground,
           size - 2,
         )
       }

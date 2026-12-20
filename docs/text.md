@@ -106,3 +106,7 @@ Resume is a verb for continuing a suspended fill. Issue 9 review pending. Curren
 ## Mobile editor · 2026-12-16
 
 Keyboard opens the input for the selected square. Done ends grid input. Type in the grid names the input. Fit uses the accessible name Fit grid. The + and − buttons use Zoom in and Zoom out. Issue 9 vocabulary, grammar and rendered review remain open. Current catalog SHA-256 506E76C2D3A4644E8D4CF9A06B0EC230323350F64E651367F036BA4387C0A1EC.
+
+## Cell style · 2026-12-20
+
+Background color replaces Shade. Highlight groups seven named color choices. Mixed indicates different values in a selection. The selection note describes which settings change. The grid announces Circle, Outline and Highlight. Reviewed the dialog in desktop and narrow Chrome windows. VoiceOver and Issue 9 review remain open. Current catalog SHA-256 C6BE10433C15D0BDB93EAB756D244B3CB501695DB8EEDC65FB3BA82D08D76D3B.

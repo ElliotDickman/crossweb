@@ -6,6 +6,7 @@ const paths = {
   tool: 'M4 4h16v16H4z',
   lock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0v3M12 15v2',
   unlock: 'M5 10h14v11H5zM8 10V7a4 4 0 1 1 8 0M12 15v2',
+  style: 'M3 3h18v18H3zM18 12a6 6 0 1 1-12 0 6 6 0 1 1 12 0Z',
   editClue: 'M4 16 16 4a2.8 2.8 0 0 1 4 4L8 20l-5 1zM14 6l4 4',
   zoomOut: 'M5 12h14',
   zoomIn: 'M5 12h14M12 5v14',

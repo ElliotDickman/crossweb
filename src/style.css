@@ -220,6 +220,7 @@ button[role='gridcell'] {
   cursor: crosshair;
   outline: 0;
 }
+.cell-sample small,
 [role='gridcell'] small {
   position: absolute;
   left: 6%;
@@ -228,6 +229,7 @@ button[role='gridcell'] {
   font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
+.cell-sample span,
 [role='gridcell'] span {
   font-weight: 500;
   margin-top: 0.22em;
@@ -674,6 +676,17 @@ form footer {
     border-width: 0 1px 1px 0 !important;
   }
 }
+button.circle:not(.run, .active, .custom-color, .locked, :hover) {
+  background-color: var(--cell);
+}
+.circle small {
+  background-color: inherit;
+  z-index: 1;
+}
+:is(.cell-sample, [role='gridcell']):has(.outline) small {
+  left: max(6%, 2px);
+  top: max(4%, 2px);
+}
 button.active small {
   left: 10%;
   top: 10%;
@@ -968,6 +981,7 @@ button.active.down:focus {
     font-size: 13px;
     padding-inline: 5px;
   }
+  main > header [data-command='style'],
   main > header [data-command='editClue'] {
     display: none;
   }
@@ -1405,4 +1419,62 @@ nav > :where(.save-controls) {
   font-size: 11px;
   font-style: normal;
   color: var(--accent);
+}
+
+.cell-style {
+  display: grid;
+  gap: 10px;
+  width: min(300px, 77vw);
+}
+.cell-style label {
+  gap: 7px;
+}
+.cell-marks,
+.cell-color,
+.cell-swatches {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+.cell-sample {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 1em;
+  height: 1em;
+  font-size: 60px;
+  background: white;
+  color: #232527;
+  border: 1px solid var(--rule);
+  line-height: 1;
+  overflow: hidden;
+}
+.cell-swatches {
+  margin: 7px 0 3px;
+}
+.cell-swatches button {
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  height: 30px;
+  border: 1px solid #0002;
+}
+.cell-swatches button[aria-pressed='true'] {
+  box-shadow: inset 0 0 0 2px #222, inset 0 0 0 4px white;
+}
+.cell-color label {
+  margin-right: auto;
+}
+.cell-color input[type='color'] {
+  width: 48px;
+  height: 30px;
+  padding: 1px 3px;
+  cursor: pointer;
+}
+.cell-style input[name='label'] {
+  width: 7em;
+}
+.cell-style > small {
+  color: var(--secondary);
 }

@@ -15,13 +15,15 @@ export function playGrid(p: Project): Project {
     next: p.next,
     pattern: false,
     symmetry: 'none',
-    cells: p.cells.map(({ block, circle, label, shade, outline }) => ({
+    cells: p.cells.map(({ block, circle, label, shade, outline, ink, numberInk }) => ({
       ...empty(),
       block,
       circle,
       label,
       shade,
       outline,
+      ink,
+      numberInk,
     })),
     entries: p.entries.map(({ id, at, dir, clue, marks, refs }) => ({
       id,
