@@ -781,34 +781,6 @@ button.active.down:focus {
     border: 0;
   }
 }
-.publication[open] {
-  width: min(1100px, 96vw);
-  max-width: 96vw;
-  height: 92vh;
-  display: flex;
-}
-.publication > .tools {
-  flex: 0 0 min(330px, 90vw);
-  padding: 16px;
-}
-.publication iframe {
-  border: 0;
-  flex: 1;
-  height: 100%;
-  min-width: 0;
-}
-.publication textarea {
-  width: 56%;
-  height: 54px;
-}
-@media (max-width: 700px) {
-  .publication[open] {
-    display: block;
-  }
-  .publication iframe {
-    width: 100%;
-  }
-}
 .onScreen,
 .onPaper {
   font-weight: inherit;

@@ -1,0 +1,192 @@
+dialog.publication[open] {
+  width: min(1080px, 96vw);
+  max-width: 96vw;
+  height: min(860px, 94dvh);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.publication .pdf-heading {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex: none;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--line);
+}
+.pdf-heading h2 {
+  margin: 0;
+  white-space: nowrap;
+}
+.pdf-heading span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.pdf-heading:not(.pdf-bottom) > :last-child:not(:first-child) {
+  margin-left: auto;
+}
+.pdf-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: min(350px, 42%) 1fr;
+  min-height: 0;
+}
+.pdf-options {
+  overflow: auto;
+  border-right: 1px solid var(--line);
+}
+.pdf-options fieldset {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.pdf-options section {
+  display: grid;
+  gap: 10px;
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--line);
+}
+.pdf-options .pdf-heading {
+  padding: 0;
+  border: none;
+}
+.pdf-options button,
+.publication a {
+  color: var(--accent);
+  font-size: 13px;
+  text-align: left;
+  width: fit-content;
+}
+.pdf-options button {
+  padding: 3px 0;
+  white-space: normal;
+}
+.pdf-options label {
+  display: grid;
+  gap: 5px;
+  justify-content: stretch;
+  font-size: 13px;
+  min-width: 0;
+}
+.pdf-options :is(input:not([type='checkbox']), select, textarea) {
+  width: 100%;
+  min-width: 0;
+  height: auto;
+  font-size: 14px;
+}
+.pdf-options textarea {
+  resize: vertical;
+}
+.pdf-pair {
+  display: grid;
+  align-items: center;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 14px;
+}
+.pdf-options .pdf-toggle {
+  display: flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+.pdf-toggle input {
+  margin: 0;
+}
+.pdf-options small {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--secondary);
+}
+.pdf-nav {
+  display: flex;
+  padding: 0 12px;
+  gap: 6px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bar);
+}
+.pdf-nav button {
+  padding: 10px 6px;
+  color: var(--secondary);
+  border-radius: 0;
+  border-bottom: 2px solid transparent;
+}
+.pdf-nav button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: currentColor;
+  background: transparent;
+}
+.pdf-issue {
+  display: flex;
+  justify-content: space-between;
+  color: var(--secondary);
+  font-size: 13px;
+}
+.pdf-actions {
+  display: grid;
+  gap: 5px;
+}
+.pdf-view {
+  display: flex;
+  flex-direction: column;
+  background: var(--workspace);
+  min-width: 0;
+  min-height: 0;
+}
+.pdf-view .pdf-heading {
+  background: var(--bar);
+  font-size: 13px;
+}
+.pdf-view iframe {
+  width: 100%;
+  flex: 1;
+  border: none;
+}
+.pdf-wait {
+  margin: auto;
+  padding: 18px;
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+}
+.publication .pdf-bottom {
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+  background: var(--bar);
+}
+.pdf-bottom > span {
+  margin-right: auto;
+}
+.pdf-bottom .primary:disabled {
+  background: var(--line);
+  color: var(--secondary);
+}
+@media (max-width: 700px) {
+  .publication .pdf-heading {
+    padding: 8px 10px;
+    gap: 5px;
+  }
+  .pdf-body {
+    display: block;
+    overflow: auto;
+  }
+  .pdf-options {
+    border-right: 0;
+    overflow: visible;
+  }
+  .pdf-view {
+    height: 70dvh;
+  }
+  .pdf-bottom > span:empty {
+    display: none;
+  }
+  .publication .pdf-bottom {
+    flex-wrap: wrap;
+    justify-content: end;
+  }
+  .pdf-bottom > span {
+    flex-basis: 100%;
+  }
+}

@@ -114,3 +114,7 @@ Background color replaces Shade. Highlight groups seven named color choices. Mix
 ## Grid selection · 2026-12-20
 
 The Edit menu and the cell menu show the current shortcut for Entry. Keyboard shortcuts describes how to add cells, rectangles and words. Issue 9 and VoiceOver review remain open. Current catalog SHA-256 1774745FE3251F75AFE0EB157211D95DC07CCAD55EEA9169AC1FB2B0474012BA.
+
+## PDF export · 2026-12-20
+
+PDF settings names the contents of each file and separates layout from document details. Anonymous hides author and contact fields. Submission tools distinguishes puzzle checks from publisher rules. The Times requirements remain unverified. Reviewed desktop controls, invalid input, anonymous fields and narrow layout in Chrome. Issue 9 and VoiceOver review remain open. Current catalog SHA-256 032C72AD3CDDE4DFBE5C863B5E2E32E59734DA9396A7907A21E09014AECD53F5.

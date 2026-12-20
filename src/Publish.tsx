@@ -1,255 +1,408 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useMemo } from 'react'
 import { t } from './text'
-import { formats, initial, fields, profile, type Contact, type Output } from './printSettings'
+import {
+  formats,
+  initial,
+  fields,
+  profile,
+  type Contact,
+  type Output,
+  type Settings,
+} from './printSettings'
 import { type Project } from './model'
 import { localData } from './storage'
 import { saveFile } from './native'
 import { proof } from './proof'
+import './publish.css'
+
 type Preview = { url: string; blob: Blob; pages: number }
+const names = {
+  blank: t.pdfBlank,
+  solution: t.pdfSolution,
+  answers: t.pdfAnswers,
+  manuscript: t.manuscript,
+  cover: t.cover,
+}
+const dimensions = {
+  width: [t.pdfWidth, 150, 3000],
+  height: [t.pdfHeight, 150, 3000],
+  margin: [t.margin, 12, 1500],
+  fontSize: [t.fontSize, 7, 30],
+  columns: [t.columns, 1, 4],
+  cellSize: [t.cellSize, 8, 3000],
+} as const
+
 export function Publish({ p, close }: { p: Project; close: () => void }) {
-  const [settings, setSettings] = useState(initial),
-    [format, choose] = useState<Output['format']>('blank')
-  const [contact, update] = useState<Partial<Contact>>({}),
-    [filename, name] = useState('crossword')
-  const [preview, show] = useState<Preview>(),
-    [busy, setBusy] = useState(false),
-    [message, say] = useState('')
-  const modal = useRef<HTMLDialogElement>(null),
-    active = useRef<Worker | null>(null)
-  useEffect(() => {
-    modal.current?.showModal()
-    localData<typeof initial>('print')
-      .then((v) => {
-        if (v) setSettings({ ...v, anonymous: true, includeAuthor: false })
-      })
-      .catch(() => say(t.failed))
-    return () => active.current?.terminate()
-  }, [])
-  useEffect(
-    () => () => {
-      if (preview) URL.revokeObjectURL(preview.url)
-    },
-    [preview],
+  const [settings, setSettings] = useState(initial)
+  const [format, choose] = useState<Output['format']>('blank')
+  const [contact, update] = useState<Partial<Contact>>({})
+  const [filename, name] = useState('crossword')
+  const [preview, show] = useState<Preview>()
+  const [error, fail] = useState('')
+  const [message, say] = useState('')
+  const [ready, setReady] = useState(false)
+  const [submission, setSubmission] = useState(false)
+  const previewPane = useRef<HTMLDivElement>(null)
+  const [paused, pause] = useState(false)
+  const modal = useRef<HTMLDialogElement>(null)
+  const issues = useMemo(() => proof(p), [p])
+  const counts = new Map<string, number>()
+  for (const issue of issues) counts.set(issue.label, (counts.get(issue.label) ?? 0) + 1)
+  const grid = format === 'blank' || format === 'solution'
+  const columns = format !== 'solution' && format !== 'cover'
+  const layout = useMemo(
+    () => ({
+      ...settings,
+      ...(!columns && { columns: initial.columns }),
+      ...(format === 'solution' && { fontSize: initial.fontSize }),
+      ...(!grid && { cellSize: initial.cellSize }),
+      ...(settings.paper !== 'custom' && { width: initial.width, height: initial.height }),
+    }),
+    [settings, columns, format, grid],
   )
-  function reset() {
-    active.current?.terminate()
-    active.current = null
-    show(undefined)
-    setBusy(false)
-    say('')
-  }
-  function generate() {
-    reset()
-    setBusy(true)
-    const worker = new Worker(new URL('./pdf.worker.ts', import.meta.url), { type: 'module' })
-    active.current = worker
-    worker.onmessage = ({ data }) => {
-      if (worker !== active.current) return
-      setBusy(false)
-      worker.terminate()
-      if (data.error) {
-        say(data.error)
-        return
-      }
-      const blob = new Blob([data.bytes], { type: 'application/pdf' })
-      show({ blob, url: URL.createObjectURL(blob), pages: data.pages })
-      localData('print', settings).catch(() => say(t.failed))
-    }
-    worker.onerror = () => {
-      reset()
-      say(t.pdfError)
-    }
-    worker.postMessage({ project: p, options: { settings, format, contact } })
-  }
   const visible = fields.filter(
     (k) => !settings.anonymous || !['byline', 'phone', 'email', 'address'].includes(k),
   )
-  const included = [
-    settings.pdfTitle && t.title,
-    settings.includeAuthor && !settings.anonymous && t.author,
-    format === 'cover' &&
-      visible
-        .filter((k) => contact[k])
-        .map((k) => t[k])
-        .join(', '),
-  ]
-    .filter(Boolean)
-    .join(', ')
+  const included =
+    [
+      settings.pdfTitle && p.title && t.title,
+      settings.includeAuthor && !settings.anonymous && p.author && t.author,
+      ...(format === 'cover' ? visible.filter((k) => contact[k]).map((k) => t[k]) : []),
+    ]
+      .filter(Boolean)
+      .join(', ') || t.none
+  const file = (filename.trim().replace(/\.pdf$/i, '') || 'crossword') + '.pdf'
+  const size = p.width + ' × ' + p.height
+
+  useEffect(() => {
+    modal.current?.showModal()
+    localData<Settings>('print')
+      .then((v) => {
+        if (v) setSettings({ ...initial, ...v, anonymous: true, includeAuthor: false })
+      })
+      .catch(() => say(t.failed))
+      .finally(() => setReady(true))
+  }, [])
+
+  // Cancel work for the previous settings before starting a new preview.
+  useEffect(() => {
+    if (!ready || paused) return
+    const invalid = modal.current?.querySelector<HTMLInputElement>('input:invalid')
+    if (invalid) {
+      fail((invalid.labels?.[0]?.textContent ?? '') + ' · ' + invalid.validationMessage)
+      return
+    }
+    let worker: Worker | undefined
+    let url: string | undefined
+    const timer = window.setTimeout(() => {
+      worker = new Worker(new URL('./pdf.worker.ts', import.meta.url), { type: 'module' })
+      worker.onmessage = ({ data }) => {
+        if (!worker) return
+        worker.terminate()
+        if (data.error) return fail(data.error)
+        const blob = new Blob([data.bytes], { type: 'application/pdf' })
+        url = URL.createObjectURL(blob)
+        show({ blob, url, pages: data.pages })
+      }
+      worker.onerror = () => {
+        worker?.terminate()
+        fail(t.pdfError)
+      }
+      worker.postMessage({ project: p, options: { settings: layout, format, contact } })
+    }, 250)
+    return () => {
+      clearTimeout(timer)
+      worker?.terminate()
+      worker = undefined
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [ready, paused, p, layout, format, contact])
+
+  function refresh() {
+    show(undefined)
+    fail('')
+    say('')
+    pause(false)
+  }
+  function change(values: Partial<Settings>) {
+    refresh()
+    setSettings({ ...settings, ...values })
+  }
+  function number(k: keyof typeof dimensions) {
+    const [label, min, max] = dimensions[k]
+    return (
+      <label>
+        {label}
+        <input
+          type="number"
+          step={k === 'columns' ? 1 : 'any'}
+          min={min}
+          max={max}
+          value={settings[k] || ''}
+          onChange={(e) => change({ [k]: Number(e.target.value) })}
+        />
+      </label>
+    )
+  }
+  function toggle(k: 'anonymous' | 'pdfTitle' | 'includeAuthor' | 'grayscale' | 'numbered') {
+    return (
+      <label className="pdf-toggle">
+        <input type="checkbox" checked={settings[k]} onChange={() => change({ [k]: !settings[k] })} />
+        {t[k]}
+      </label>
+    )
+  }
+  function downloadChecklist() {
+    const lines = [
+      t.generic,
+      t.pdfNoRules,
+      file,
+      names[format],
+      t.pdfDimensions + ' · ' + size,
+      t.included + ' · ' + included,
+      t.pdfReview + ' · ' + issues.length,
+      ...issues.map(
+        (x) => x.label + ' · ' + t.position(Math.floor(x.i / p.width) + 1, (x.i % p.width) + 1),
+      ),
+    ]
+    saveFile(new Blob([lines.join('\n')], { type: 'text/plain' }), 'checklist.txt')
+  }
+  function download() {
+    if (!preview) return
+    saveFile(preview.blob, file)
+    localData('print', layout).catch(() => say(t.failed))
+  }
   return (
-    <dialog ref={modal} className="publication" onCancel={close} aria-label={t.pdf}>
-      <div className="tools">
-        <header>
-          <strong>{t.pdf}</strong>
-          <button onClick={close}>{t.close}</button>
-        </header>
-        <label>
-          {t.fileType}
-          <select
-            value={format}
-            onChange={(e) => {
-              reset()
-              choose(e.target.value as Output['format'])
-            }}
-          >
-            {formats.map((k) => (
-              <option key={k} value={k}>
-                {t[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          {t.paper}
-          <select
-            value={settings.paper}
-            onChange={(e) => {
-              reset()
-              setSettings({ ...settings, paper: e.target.value })
-            }}
-          >
-            {(['letter', 'a4', 'custom'] as const).map((k) => (
-              <option key={k} value={k}>
-                {t[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-        {(['width', 'height', 'margin', 'fontSize', 'columns', 'cellSize'] as const)
-          .filter((k) => settings.paper === 'custom' || (k !== 'width' && k !== 'height'))
-          .map((k) => (
-            <label key={k}>
-              {t[k]}
-              <input
-                type="number"
-                min={0}
-                value={settings[k]}
-                onChange={(e) => {
-                  reset()
-                  setSettings({ ...settings, [k]: +e.target.value })
-                }}
-              />
-            </label>
-          ))}
-        {(['anonymous', 'pdfTitle', 'includeAuthor', 'numbered', 'grayscale'] as const).map((k) => (
-          <label key={k}>
-            {t[k]}
-            <input
-              type="checkbox"
-              disabled={k === 'includeAuthor' && settings.anonymous}
-              checked={k === 'includeAuthor' && settings.anonymous ? false : settings[k]}
-              onChange={() => {
-                reset()
-                setSettings({ ...settings, [k]: !settings[k] })
-              }}
-            />
-          </label>
-        ))}
-        <label>
-          {t.filename}
-          <input value={filename} onChange={(e) => name(e.target.value)} />
-        </label>
-        <details open={format === 'cover'}>
-          <summary>{t.package}</summary>
-          <label>
-            {t.profile}
-            <select>
-              <option>{t.generic}</option>
-              <option disabled>{t[profile.name as 'nyt']}</option>
-            </select>
-          </label>
-          <p>
-            {t.nyt} · {t.unverified}
-          </p>
-          {format === 'cover' && (
-            <>
-              {visible.map((k) => (
-                <label key={k}>
-                  {t[k]}
-                  <textarea
-                    value={contact[k] ?? ''}
+    <dialog ref={modal} className="publication" onCancel={close} aria-label={t.pdfExport}>
+      <div className="pdf-heading">
+        <h2>{t.pdfExport}</h2>
+        <span>
+          {p.title || t.untitled} · {size}
+        </span>
+        <button onClick={close}>{t.close}</button>
+      </div>
+      <div className="pdf-body">
+        <div className="pdf-options">
+          <div className="pdf-nav">
+            <button aria-pressed={!submission} onClick={() => setSubmission(false)}>
+              {t.pdfOptions}
+            </button>
+            <button aria-pressed={submission} onClick={() => setSubmission(true)}>
+              {t.pdfSubmission}
+            </button>
+          </div>
+          <fieldset disabled={!ready}>
+            <div hidden={submission}>
+              <section>
+                <label>
+                  {t.fileType}
+                  <select
+                    value={format}
                     onChange={(e) => {
-                      reset()
-                      update({ ...contact, [k]: e.target.value })
+                      refresh()
+                      choose(e.target.value as Output['format'])
                     }}
-                  />
+                  >
+                    {formats.map((k) => (
+                      <option key={k} value={k}>
+                        {names[k]}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-              ))}
-              {!settings.anonymous && (
-                <>
+                <label>
+                  {t.filename}
+                  <input value={filename} onChange={(e) => name(e.target.value)} />
+                </label>
+              </section>
+              <section>
+                <div className="pdf-heading">
+                  <strong>{t.pdfLayout}</strong>
                   <button
                     onClick={() =>
-                      localData(
-                        'contact',
-                        Object.fromEntries(fields.slice(0, 4).map((k) => [k, contact[k]])),
-                      )
-                        .then(() => say(t.saved))
-                        .catch(() => say(t.failed))
+                      change({
+                        ...initial,
+                        anonymous: settings.anonymous,
+                        includeAuthor: settings.includeAuthor,
+                        pdfTitle: settings.pdfTitle,
+                      })
                     }
                   >
-                    {t.saveContact}
+                    {t.pdfReset}
                   </button>
-                  <button
-                    onClick={() =>
-                      localData<Partial<Contact>>('contact')
-                        .then((v) => {
-                          reset()
-                          if (v) update({ ...contact, ...v })
-                          else say(t.noContact)
-                        })
-                        .catch(() => say(t.failed))
-                    }
-                  >
-                    {t.useContact}
-                  </button>
-                </>
+                </div>
+                <div className="pdf-pair">
+                  <label>
+                    {t.paper}
+                    <select value={settings.paper} onChange={(e) => change({ paper: e.target.value })}>
+                      {(['letter', 'a4', 'custom'] as const).map((k) => (
+                        <option key={k} value={k}>
+                          {t[k]}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  {number('margin')}
+                  {settings.paper === 'custom' && (
+                    <>
+                      {number('width')}
+                      {number('height')}
+                    </>
+                  )}
+                  {format !== 'solution' && number('fontSize')}
+                  {columns && number('columns')}
+                </div>
+                {grid && (
+                  <div className="pdf-pair">
+                    <label className="pdf-toggle">
+                      <input
+                        type="checkbox"
+                        checked={!settings.cellSize}
+                        onChange={(e) => change({ cellSize: e.target.checked ? 0 : 24 })}
+                      />
+                      {t.pdfFit}
+                    </label>
+                    {!!settings.cellSize && number('cellSize')}
+                  </div>
+                )}
+                <div className="pdf-pair">
+                  {format !== 'cover' && toggle('numbered')}
+                  {grid && toggle('grayscale')}
+                </div>
+              </section>
+              <section>
+                <strong>{t.pdfDetails}</strong>
+                <div className="pdf-pair">
+                  {toggle('pdfTitle')}
+                  {toggle('anonymous')}
+                  {!settings.anonymous && toggle('includeAuthor')}
+                </div>
+                {settings.anonymous ? (
+                  <small>{t.pdfPersonal}</small>
+                ) : (
+                  settings.includeAuthor && !p.author && <small>{t.pdfMissingAuthor}</small>
+                )}
+                <small>
+                  {t.included} · {included}
+                </small>
+              </section>
+              {format === 'cover' && (
+                <section>
+                  <strong>{t.pdfContact}</strong>
+                  {!settings.anonymous && (
+                    <div className="pdf-actions">
+                      <button
+                        onClick={() =>
+                          localData<Partial<Contact>>('contact')
+                            .then((v) => {
+                              if (v) {
+                                refresh()
+                                update((current) => ({ ...current, ...v }))
+                              } else say(t.noContact)
+                            })
+                            .catch(() => say(t.failed))
+                        }
+                      >
+                        {t.useContact}
+                      </button>
+                      <button
+                        onClick={() =>
+                          localData(
+                            'contact',
+                            Object.fromEntries(fields.slice(0, 4).map((k) => [k, contact[k]])),
+                          )
+                            .then(() => say(t.saved))
+                            .catch(() => say(t.failed))
+                        }
+                      >
+                        {t.saveContact}
+                      </button>
+                    </div>
+                  )}
+                  {visible.map((k) => (
+                    <label key={k}>
+                      {t[k]}
+                      <textarea
+                        rows={2}
+                        value={contact[k] ?? ''}
+                        onChange={(e) => {
+                          refresh()
+                          update({ ...contact, [k]: e.target.value })
+                        }}
+                      />
+                    </label>
+                  ))}
+                </section>
               )}
-            </>
+            </div>
+            <div hidden={!submission}>
+              <section>
+                <strong>{t.generic}</strong>
+                <div>
+                  {t.pdfReview} · {issues.length}
+                </div>
+                {Array.from(counts, ([label, count]) => (
+                  <div className="pdf-issue" key={label}>
+                    {label}
+                    <strong>{count}</strong>
+                  </div>
+                ))}
+                <button onClick={downloadChecklist}>{t.pdfChecklist}</button>
+              </section>
+              <section>
+                <strong>{t.nyt}</strong>
+                <small>{t.unverified}</small>
+                <a href={profile.source} target="_blank" rel="noreferrer">
+                  {t.pdfGuidelines}
+                </a>
+                <a href={profile.portal} target="_blank" rel="noreferrer">
+                  {t.pdfPortal}
+                </a>
+              </section>
+            </div>
+          </fieldset>
+        </div>
+        <div className="pdf-view" ref={previewPane}>
+          <div className="pdf-heading">
+            <strong>{t.pdfPreview}</strong>
+            {preview && (
+              <span>
+                {t.pages} · {preview.pages}
+              </span>
+            )}
+            {preview && (
+              <a href={preview.url} target="_blank" rel="noreferrer">
+                {t.pdfOpen}
+              </a>
+            )}
+          </div>
+          {preview ? (
+            <iframe title={t.previewPDF} src={preview.url + '#toolbar=0&view=Fit'} />
+          ) : (
+            <div className="pdf-wait" role="status">
+              {error || (paused ? t.pdfStopped : t.pdfWorking)}
+              {!error && !paused && <button onClick={() => pause(true)}>{t.stop}</button>}
+            </div>
           )}
-          <p>
-            {t.checks} · {proof(p).length}
-          </p>
-          <button
-            onClick={() =>
-              saveFile(
-                new Blob([
-                  [
-                    t.generic,
-                    t.unverified,
-                    t[format],
-                    t.included + ' · ' + included,
-                    ...proof(p).map(
-                      (x) =>
-                        x.label + ' · ' + t.position(Math.floor(x.i / p.width) + 1, (x.i % p.width) + 1),
-                    ),
-                  ].join('\n'),
-                ]),
-                'checklist.txt',
-              )
-            }
-          >
-            {t.checklist}
-          </button>
-        </details>
-        <p>
-          {t.included} · {included || t.none}
-        </p>
-        {message && <p role="alert">{message}</p>}
-        <button className="primary" disabled={busy} onClick={generate}>
+        </div>
+      </div>
+      <div className="pdf-heading pdf-bottom">
+        <span role="status">{message || error || file}</span>
+        <button
+          onClick={() => {
+            previewPane.current?.scrollIntoView({ block: 'nearest' })
+            if (paused || error) {
+              refresh()
+              setSettings({ ...settings })
+            } else previewPane.current?.querySelector('iframe')?.focus()
+          }}
+        >
           {t.previewPDF}
         </button>
-        {busy && <button onClick={reset}>{t.stop}</button>}
-        {preview && (
-          <>
-            <p>
-              {t.pages} · {preview.pages}
-            </p>
-            <button onClick={() => saveFile(preview.blob, (filename || 'crossword') + '.pdf')}>
-              {t.getPDF}
-            </button>
-          </>
-        )}
+        <button className="primary" disabled={!preview} onClick={download}>
+          {t.getPDF}
+        </button>
       </div>
-      {preview && <iframe title={t.previewPDF} src={preview.url} />}
     </dialog>
   )
 }
