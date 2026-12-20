@@ -1,3 +1,4 @@
+import { SharedPuzzle, Solver } from './Solver'
 import { Appearance, useAppearance } from './Appearance'
 import { Icon } from './Icon'
 import { useGridTouch } from './gridTouch'
@@ -197,6 +198,7 @@ function App() {
   const [selection, select] = useState<number[]>([]),
     selected = selection.length ? selection : [i]
   const marked = useMemo(() => new Set(selection.length > 1 ? selection : []), [selection])
+  const [solving, setSolving] = useState(false)
   const [view, setView] = useState<View>('editor'),
     editing = view === 'editor'
   const [layout, setLayout] = useState(readPane)
@@ -359,7 +361,7 @@ function App() {
     const observer = new ResizeObserver(measure)
     observer.observe(box)
     return () => observer.disconnect()
-  }, [w, h, loading])
+  }, [w, h, loading, solving])
   useLayoutEffect(() => {
     if (loading) return
     const target = board.current?.querySelector<HTMLElement>('[tabindex="0"]')
@@ -372,7 +374,7 @@ function App() {
     )
       target?.focus({ preventScroll: true })
     if (board.current) revealCursor(board.current)
-  }, [i, dir, loading, size, dialog, menu, p])
+  }, [i, dir, loading, size, dialog, menu, p, solving])
   useLayoutEffect(() => {
     // Keep the crossing visible in a long answer without moving the board.
     for (const mark of document.querySelectorAll<HTMLElement>('.pattern > mark')) {
@@ -572,6 +574,7 @@ function App() {
     clues: ['workshop', 'proof', 'clues', 'editClue', 'lost'],
     view: [
       'editor',
+      'solve',
       'blank',
       'solution',
       'theme',
@@ -702,6 +705,9 @@ function App() {
             setDialog(k)
           })
           .catch(() => setMessage('failed'))
+        break
+      case 'solve':
+        setSolving(true)
         break
       case 'editor':
       case 'blank':
@@ -1647,6 +1653,13 @@ function App() {
     )
   }
   if (loading) return <main>{t.loading}</main>
+  if (solving) return (
+    <Solver puzzle={p} progressId={ws.id + ':' + ws.revision}
+      close={() => {
+        setSolving(false)
+        focus()
+      }} />
+  )
   return (
     <main
       className={writing ? 'writing' : undefined}
@@ -2230,7 +2243,10 @@ function App() {
   )
 }
 document.title = t.app
-createRoot(document.getElementById('root')!).render(<App />)
+const playToken = new URLSearchParams(location.search).get('solve')
+createRoot(document.getElementById('root')!).render(
+  playToken === null ? <App /> : <SharedPuzzle token={playToken} />,
+)
 if (import.meta.env.PROD && 'serviceWorker' in navigator) {
   navigator.serviceWorker.register('./sw.js').catch(() => {
     window.alert(t.offlineFailed)

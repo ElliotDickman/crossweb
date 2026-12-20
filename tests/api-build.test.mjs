@@ -13,7 +13,7 @@ test('the compiled puzzle function starts with only JavaScript files', async (t)
   const { options } = ts.convertCompilerOptionsFromJson(config.config.compilerOptions, process.cwd())
   mkdirSync(join(root, 'api'))
   mkdirSync(join(root, 'src'))
-  for (const fileName of ['api/puzzles.ts', 'src/native.ts', 'src/model.ts']) {
+  for (const fileName of ['api/puzzles.ts', 'src/native.ts', 'src/model.ts', 'src/solve.ts']) {
     const { outputText } = ts.transpileModule(readFileSync(fileName, 'utf8'), {
       fileName,
       compilerOptions: { ...options, noEmit: false },

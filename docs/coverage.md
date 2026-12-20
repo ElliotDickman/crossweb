@@ -11,6 +11,8 @@ G1 | Number, cross, warn, reflect | 1 | model | tiny, rectangle | grid invariant
 L1 | Protect cells, spans and pattern | 1 | model | locked | Gate 1 mirrored edit, locked paste | B, pattern unit tests
 C1 | Match and recover clues | 1 | model | split | Gate 1 renumber and undo, retrieve clue | B
 E1 | Menus, keyboard, panes, views | 1 | main | styles, rebus | keyboard, pane, views, manual Mac | B, Mac open
+D9 | Vercel production migrations | Post-8 | vercel.json, scripts/migrate, scripts/migrations, db | local PostgreSQL with existing sample puzzle | upgrade, preserve row, repeat without changes | Local PGlite rehearsal, Vercel and Neon deployment open
+S9 | Local solving and shared versions | Post-8 | Solver, solve, Online, puzzles API, db | original CAT/ARE/TEN, partial 15×15 | open, enter letters, Tab, check, return to editor, share, update, stale check, revoke | B in Chrome using temporary PostgreSQL and simulated account, live deployment, VoiceOver and device checks open
 E10 | Highlight missing clues | Post-8 | main, Clues, style, appearance | partial 15×15 | toggle, selected entry, save clue, reload, turn off | B for toggle in Chrome, palette contrast checked across all six themes, VoiceOver open
 E9 | Words and clues together | Post-8 | main, style | partial 15×15 | Both, edit a clue, follow grid direction, reload on narrow screen | B in Chrome, VoiceOver open
 E8 | Editor themes | Post-8 | Appearance, main, style | partial 15×15 | six palettes, System, preview, cancel, reload, narrow window, print | B in Chrome, physical devices and VoiceOver open

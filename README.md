@@ -21,6 +21,22 @@ Use Node 22.14 or later. Run `npm ci` and `npm run dev`. Open the local address 
 - Use Grid to lock a cell, the current entry or the layout. Multiple lock sources can protect one cell. Use Clues to edit the active clue or retrieve text from a previous span.
 - File → Save a copy creates a named local project. File → Download project saves portable JSON with the `.crossweb` extension. Use File → Open to load it into a separate project. Browser storage can be cleared. Keep a downloaded copy outside the browser.
 
+## Solve and share
+
+Select View → Solve to try the current puzzle. Select Editor to return to construction. Click a clue or square to start. Click the active square again or press Space to switch directions. Tab and Shift+Tab move through Across entries and then Down entries. Use Rebus for multiple letters in a cell. Check answers becomes available when all open cells have answers and the puzzle has a complete solution.
+
+To share, finish the grid, save it online and open File → Online puzzles. Expand Share puzzle on the active puzzle, select Create link and then Copy link. Anyone with the link can solve without an account. Sharing includes the grid, clues, title, author and copyright. The server keeps the solution and checks a complete submission. The public response excludes constructor notes, private clue drafts, displaced clues and the answer key.
+
+Edits to the original stay private until you select Update shared puzzle. This keeps the link and starts a new version with blank progress. Stop sharing disables loading and answer checks for that link. Deleting the online original disables it too. Players who already loaded the puzzle can still see their copy. Progress is local to each browser and puzzle revision.
+
+## Database migrations
+
+Vercel runs the build command in `vercel.json`. After the app builds successfully, production deployments apply pending SQL files to the database identified by the server-side `DATABASE_URL`. Enable managed Auth on that branch and make sure the build can access `DATABASE_URL` and `VERCEL_ENV`. The database role needs permission to create the Crossweb schema and tables and reference the Auth user table. A migration failure stops the build.
+
+The first run applies `db/puzzles.sql`, including the sharing table, to new or existing installations. The runner takes a transaction-level advisory lock and records each version and checksum in `crossweb.migrations`. Add future changes in sequence as `db/0002_description.sql`, `db/0003_description.sql` and so on. Keep applied files unchanged. Use SQL that can run inside a transaction, without explicit transaction control. Keep migrations compatible with the previous deployment during rollout.
+
+Preview deployments and local builds skip automatic migrations. To migrate a separate development or preview branch manually, set its `DATABASE_URL` in the environment or `.env.local` and run `npm run migrate` with Node 22.14 or later.
+
 ## Optional account and online puzzles
 
 Select Save online in the header to review the puzzle and account. Confirm with Save online to start automatic saving. Select Saved online to see your saved puzzles and create a separate copy. The account icon shows your initials when signed in. Both actions are also available under File.
@@ -35,7 +51,7 @@ Set `VITE_NEON_AUTH_URL` to the branch's public Auth Base URL and restart Vite o
 
 The account dialog loads `@neon/auth` on demand. The Neon CLI reads `neon.ts` via `@neon/config` (both packages Apache-2.0). Better Auth declarations require `@types/node` (MIT). The optional server-only Bun SQLite type is marked unavailable to the browser.
 
-Deploy the repository on Vercel with the Node function in `api/puzzles.ts`. A static copy of dist alone supports local editing. Set server variables `DATABASE_URL` and `NEON_AUTH_BASE_URL` for the same Neon branch. The API uses `NEON_AUTH_JWKS_URL` if present or the branch's standard JWKS endpoint. Run `db/puzzles.sql` once on a fresh branch with managed Auth enabled. The server uses `jose` to verify signed tokens and `@neondatabase/serverless` to query Postgres (both MIT). The Vite development server runs the same handler. Use a separate branch for untrusted previews.
+Deploy the repository on Vercel with the Node function in `api/puzzles.ts`. A static copy of dist alone supports local editing. Set server variables `DATABASE_URL` and `NEON_AUTH_BASE_URL` for the same Neon branch. The API uses `NEON_AUTH_JWKS_URL` if present or the branch's standard JWKS endpoint. The server uses `jose` to verify signed tokens and `@neondatabase/serverless` to query Postgres (both MIT). The Vite development server runs the same handler. Use a separate branch for untrusted previews.
 
 For Google, use Neon shared credentials only in development. In Google Cloud create a Web application OAuth client, add the permanent app origin and register the exact Google callback shown in Neon Auth. Configure that client ID and secret in Neon’s Google provider. Set `VITE_GOOGLE_SIGN_IN=true` in Vercel and rebuild once the custom client is ready. Keep the Google secret in Neon. Test the full return to the app on the deployed domain. See [Neon OAuth setup](https://neon.com/docs/auth/guides/setup-oauth).
 

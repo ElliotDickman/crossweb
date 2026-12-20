@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { key, problem, request, user, version, type Listing, type useOnline } from './cloud'
 import { localData } from './storage'
+import { hasSolution } from './solve'
 import { decode } from './native'
 import type { Project } from './model'
 import type { useWorkspace } from './workspace'
@@ -122,6 +123,9 @@ export function Online({
                 <Icon name="upload" />{t.saveOnline}
               </button>
             )}
+            {linked && cloud.link && (
+              <Share key={cloud.link.id} link={cloud.link} project={project} ready={ready && !busy} />
+            )}
             {canCopy && (
               <button type="button" disabled={busy || !saved} className={canUpdate ? undefined : 'primary'}
                 aria-describedby="copy-hint" onClick={() => save(true)}>
@@ -164,5 +168,76 @@ export function Online({
         <button type="button" onClick={close}>{t.close}</button>
       </footer>
     </form>
+  )
+}
+
+function Share({ link, project, ready }: {
+  link: NonNullable<ReturnType<typeof useOnline>['link']>
+  project: Project
+  ready: boolean
+}) {
+  const [shared, setShared] = useState<{ token: string; revision: number } | null>()
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [copyStatus, setCopyStatus] = useState('')
+  const url = shared ? location.origin + '/?solve=' + shared.token : ''
+  async function change(method: 'GET' | 'POST' | 'DELETE') {
+    if (busy || (method === 'DELETE' && !window.confirm(t.confirmStop))) return
+    setBusy(true)
+    setError('')
+    setCopyStatus('')
+    try {
+      const target = method === 'DELETE' && shared ? { id: link.id, revision: shared.revision } : link
+      const query = version(target) + '&share=' + (shared?.token ?? '')
+      setShared(await request(link.owner, method, query))
+    } catch (err) {
+      setError(problem(err))
+      if (method !== 'GET') setShared(undefined)
+    } finally {
+      setBusy(false)
+    }
+  }
+  const current = shared?.revision === link.revision
+  return (
+    <details className="share" onToggle={(ev) => {
+      if (ev.currentTarget.open && shared === undefined) void change('GET')
+    }}>
+      <summary>{t.sharePuzzle}</summary>
+      <small>{t.shareInfo}</small>
+      {busy && <small role="status">{t.accountWait}</small>}
+      {error && <div role="alert">{error}</div>}
+      {shared && (
+        <>
+          <div className="link-field">
+            <input aria-label={t.playLink} value={url} readOnly onFocus={(e) => e.target.select()} />
+            <button type="button" onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(url)
+                setCopyStatus(t.copiedLink)
+              } catch {
+                setCopyStatus(t.copyManually)
+              }
+            }}>{t.copyLink}</button>
+          </div>
+          <small role="status">{copyStatus}</small>
+          <a href={url} target="_blank" rel="noreferrer">{t.solve}</a>
+          <button type="button" disabled={busy} onClick={() => void change('DELETE')}>{t.stopLink}</button>
+          {!current && <small>{t.oldLink}</small>}
+        </>
+      )}
+      {shared === undefined && error && (
+        <button type="button" disabled={busy} onClick={() => void change('GET')}>{t.onlineRetry}</button>
+      )}
+      {shared !== undefined && !current && (
+        hasSolution(project) ? (
+          <>
+            {project.entries.some((e) => !e.clue) && <small>{t.shareNoClues}</small>}
+            <button type="button" className="primary" disabled={!ready || busy} onClick={() => void change('POST')}>
+              {shared ? t.updateLink : t.createLink}
+            </button>
+          </>
+        ) : <small>{t.shareIncomplete}</small>
+      )}
+    </details>
   )
 }

@@ -1,5 +1,9 @@
 # Issue 9 review
 
+## Solve and share · 2026-12-20
+
+Solve opens a separate grid. Create link, Copy link, Update shared puzzle and Stop sharing identify the owner's actions. Checked the author disclosure, version change, solved and revoked messages with an original 3×3 puzzle. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 401A4602CC4B45572294EEE8F42CD4C52CA3D00979BFD8E665FCD8DDF0C18F1B.
+
 ## Missing clues · 2026-12-18
 
 Highlight missing clues uses Highlight as a verb. The View toggle exposes its state through aria-pressed. Checked the label and effect in Chrome. Manual Issue 9 and VoiceOver review remain open. Catalog SHA-256 CE36CD53F19C104CA957292EC74F65A4C23DF133FEABDEEA6ED9FD6999D524F3.

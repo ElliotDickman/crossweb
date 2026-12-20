@@ -8,7 +8,7 @@ Place the supplied AGENTS.md at the repository root before you write application
 
 ### Scope and evidence
 
-Target functional parity with the American blocked-grid construction workflows of Crossword Compiler, including its professional fill tools. Use the reference links at the end. Include custom sizes, themed and themeless puzzles, rebuses, circled or shaded squares, unusual numbering and exceptions to normal construction rules. Omit unrelated puzzle families, a public solving site, accounts and collaboration from this build.
+Target functional parity with the American blocked-grid construction workflows of Crossword Compiler, including its professional fill tools. Use the reference links at the end. Include custom sizes, themed and themeless puzzles, rebuses, circled or shaded squares, unusual numbering and exceptions to normal construction rules. Support local solving and owner-controlled, revocable links to snapshots of online puzzles. Keep author projects private. Omit unrelated puzzle families, public puzzle discovery and collaborative editing.
 
 Create a short table in docs/coverage.md. Give each behavior an ID, reference workflow, stage, owning module, fixture, acceptance test and status. Use separate states for implemented, tested in the browser and verified with another program. Audit the manual and a real constructor workflow for missing features before declaring parity. Record gaps, including proprietary formats such as CCW or compiled word lists. Target .puz and .ccxml first. Different filling algorithms can give equally useful results.
 

@@ -8,6 +8,7 @@
     "lint": "node tests/catalog.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "test:e2e": "playwright test",
+    "migrate": "node --env-file-if-exists=.env.local scripts/migrate.mjs",
     "build": "npm run typecheck && vite build && node scripts/offline.mjs"
   },
   "dependencies": {

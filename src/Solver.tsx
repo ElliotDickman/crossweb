@@ -1,0 +1,403 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useAppearance } from './Appearance'
+import { Rich } from './Clues'
+import { Icon } from './Icon'
+import { key, scan, type Direction, type Entry, type Project } from './model'
+import { decode, limit } from './native'
+import { references } from './proof'
+import { correct, hasSolution } from './solve'
+import { t } from './text'
+import { revealCursor, watchViewport } from './viewport'
+import './solver.css'
+
+export function SharedPuzzle({ token }: { token: string }) {
+  useAppearance()
+  useLayoutEffect(watchViewport, [])
+  const [data, setData] = useState<{ puzzle: Project; revision: number }>()
+  const [error, setError] = useState('')
+  const url = '/api/puzzles?play=' + encodeURIComponent(token)
+  useEffect(() => {
+    const controller = new AbortController()
+    async function load() {
+      if (!/^[a-f\d-]{36}$/i.test(token)) return setError(t.linkUnavailable)
+      const res = await fetch(url, {
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(20000)]),
+        credentials: 'omit',
+        cache: 'no-store',
+      })
+      if (res.status === 404) return setError(t.linkUnavailable)
+      if (!res.ok) throw Error()
+      const raw = await res.text()
+      if (raw.length > limit) throw Error()
+      const row = JSON.parse(raw)
+      setData({ puzzle: decode(JSON.stringify(row.puzzle)), revision: row.revision })
+    }
+    load().catch(() => {
+      if (!controller.signal.aborted) setError(t.onlineFailed)
+    })
+    return () => controller.abort()
+  }, [url, token])
+  if (!data)
+    return (
+      <main className="solve-loading">
+        <strong>{t.app}</strong>
+        <div role="status">{error || t.loading}</div>
+        {error && <button onClick={() => location.reload()}>{t.onlineRetry}</button>}
+      </main>
+    )
+  return (
+    <Solver
+      puzzle={data.puzzle}
+      progressId={token + ':' + data.revision}
+      checkUrl={url + '&revision=' + data.revision}
+    />
+  )
+}
+
+function loadAnswers(p: Project, storageKey: string): string[] {
+  try {
+    const answers = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+    if (
+      Array.isArray(answers) &&
+      answers.length === p.cells.length &&
+      answers.every((v, j) => typeof v === 'string' && (!p.cells[j].block || !v))
+    )
+      return answers
+  } catch {
+    // Storage can be unavailable in private windows.
+  }
+  return p.cells.map(() => '')
+}
+
+export function Solver({
+  puzzle: p,
+  progressId,
+  checkUrl,
+  close,
+}: {
+  puzzle: Project
+  progressId: string
+  checkUrl?: string
+  close?: () => void
+}) {
+  const storageKey = 'solve:' + progressId
+  const [answers, setAnswers] = useState(() => loadAnswers(p, storageKey))
+  const [index, select] = useState(() => p.cells.findIndex((c) => !c.block))
+  const [direction, turn] = useState<Direction>('across')
+  const [size, resize] = useState(24)
+  const [message, report] = useState('')
+  const [storageError, setStorageError] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [undo, setUndo] = useState<string[][]>([])
+  const board = useRef<HTMLDivElement>(null)
+  const keyboard = useRef<HTMLInputElement>(null)
+  const current = useRef<HTMLButtonElement>(null)
+  const checkId = useRef(0)
+  const grid = useMemo(() => scan(p), [p])
+  const entries = useMemo(
+    () => [...p.entries.filter((a) => a.dir === 'across'), ...p.entries.filter((a) => a.dir === 'down')],
+    [p],
+  )
+  const cross = grid.crossing[index]
+  const hit = cross?.[direction] ?? cross?.across ?? cross?.down
+  const entry = hit && p.entries[hit.slot]
+  const dir = entry?.dir ?? direction
+  const label = (a: Entry) => [p.cells[a.at[0]].label || grid.numbers.get(a.at[0]), t[a.dir]].join(' ')
+  const open = p.cells.filter((c) => !c.block).length
+  const filled = answers.filter(Boolean).length
+  const checkable = !!checkUrl || hasSolution(p)
+  useLayoutEffect(() => {
+    const el = board.current
+    if (!el) return
+    const observer = new ResizeObserver(() => {
+      resize(
+        Math.max(
+          16,
+          Math.floor(Math.min((el.clientWidth - 32) / p.width, (el.clientHeight - 32) / p.height)),
+        ),
+      )
+    })
+    observer.observe(el)
+    el.querySelector<HTMLElement>('[tabindex="0"]')?.focus({ preventScroll: true })
+    return () => observer.disconnect()
+  }, [p])
+  useLayoutEffect(() => {
+    if (board.current) revealCursor(board.current)
+    current.current?.scrollIntoView({ block: 'nearest' })
+  }, [entry, index, size])
+
+  function go(j: number, d = dir, touch = false) {
+    if (!p.cells[j] || p.cells[j].block) return
+    select(j)
+    turn(d)
+    if (touch) keyboard.current?.focus({ preventScroll: true })
+    else if (document.activeElement !== keyboard.current)
+      board.current
+        ?.querySelector<HTMLElement>('[data-index="' + j + '"]')
+        ?.focus({ preventScroll: true })
+  }
+  function step(delta: number) {
+    if (!entries.length) return
+    const at = entry ? entries.indexOf(entry) : delta > 0 ? -1 : 0
+    const next = entries[(at + delta + entries.length) % entries.length]
+    go(next.at.find((j) => !answers[j]) ?? next.at[0], next.dir)
+  }
+  function commit(next: string[], remember = true) {
+    checkId.current++
+    setBusy(false)
+    report('')
+    if (remember) setUndo((prev) => [...prev.slice(-99), answers])
+    setAnswers(next)
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(next))
+      setStorageError(false)
+    } catch {
+      setStorageError(true)
+    }
+  }
+  function write(value: string, back = false) {
+    if (index < 0) return
+    const at =
+      back && !answers[index] && entry && hit && hit.offset > 0 ? entry.at[hit.offset - 1] : index
+    const next = answers.slice()
+    next[at] = key(value)
+    if (next[at] !== answers[at]) commit(next)
+    if (value && entry && hit) {
+      const after = entry.at.slice(hit.offset + 1)
+      const blank = after.find((j) => !next[j])
+      go(blank ?? after[0] ?? at)
+    } else go(at)
+  }
+  function undoLast() {
+    if (!undo.length) return
+    commit(undo[undo.length - 1], false)
+    setUndo(undo.slice(0, -1))
+    go(index)
+  }
+  async function check() {
+    const id = ++checkId.current
+    setBusy(true)
+    try {
+      let ok: boolean
+      if (checkUrl) {
+        const res = await fetch(checkUrl, {
+          method: 'POST',
+          credentials: 'omit',
+          body: JSON.stringify(answers),
+          signal: AbortSignal.timeout(15000),
+        })
+        if (id !== checkId.current) return
+        if (res.status === 409) return report(t.newVersion)
+        if (res.status === 404) return report(t.linkUnavailable)
+        if (!res.ok) throw Error()
+        ok = (await res.json()).correct
+      } else ok = correct(p, answers)
+      if (id === checkId.current) report(ok ? t.solved : t.wrong)
+    } catch {
+      if (id === checkId.current) report(t.checkFailed)
+    } finally {
+      if (id === checkId.current) setBusy(false)
+    }
+  }
+  function moveArrow(k: string) {
+    const horizontal = k === 'ArrowLeft' || k === 'ArrowRight'
+    const delta = (horizontal ? 1 : p.width) * (k === 'ArrowLeft' || k === 'ArrowUp' ? -1 : 1)
+    for (let j = index + delta; p.cells[j]; j += delta) {
+      if (horizontal && Math.floor(j / p.width) !== Math.floor(index / p.width)) break
+      if (!p.cells[j].block) return go(j, horizontal ? 'across' : 'down')
+    }
+  }
+  const other = dir === 'across' ? 'down' : 'across'
+  function onKey(ev: KeyboardEvent) {
+    if (ev.nativeEvent.isComposing || ev.altKey) return
+    const k = ev.key
+    if (ev.ctrlKey || ev.metaKey) {
+      if (k.toLowerCase() !== 'z' || ev.shiftKey) return
+      undoLast()
+    } else if (k === 'Tab') step(ev.shiftKey ? -1 : 1)
+    else if (k === 'Escape') {
+      keyboard.current?.blur()
+      document.querySelector<HTMLElement>('.solver button:enabled')?.focus()
+    } else if (k === ' ' || k === 'Enter') go(index, other)
+    else if (k.startsWith('Arrow')) moveArrow(k)
+    else if (k === 'Backspace' || k === 'Delete') write('', k === 'Backspace')
+    else if (/^[\p{L}\p{N}]$/u.test(k)) write(k)
+    else return
+    ev.preventDefault()
+  }
+  function clue(a: Entry) {
+    return (
+      <>
+        <strong>{label(a)}</strong> <Rich entry={a} /> {references(p, a, label)}
+      </>
+    )
+  }
+  return (
+    <main className="solver">
+      <div className="solve-heading">
+        {close && <button onClick={close}>{t.editor}</button>}
+        <div>
+          <strong>{p.title || t.untitled}</strong>
+          {p.author && <small>{p.author}</small>}
+        </div>
+        <button disabled={!undo.length} title={t.undo} aria-label={t.undo} onClick={undoLast}>
+          <Icon name="undo" />
+        </button>
+        <button
+          disabled={!filled}
+          onClick={() => {
+            if (window.confirm(t.confirmStart)) commit(answers.map(() => ''))
+            go(index)
+          }}
+        >
+          {t.startOver}
+        </button>
+      </div>
+      <div className="solve-clue">
+        <button aria-label={t.previous} onClick={() => step(-1)}>
+          ‹
+        </button>
+        <button disabled={!entry} title={t.switch} onClick={() => go(index, other)}>
+          {entry ? clue(entry) : index < 0 ? t.noSquares : t.cell}
+        </button>
+        <button aria-label={t.next} onClick={() => step(1)}>
+          ›
+        </button>
+      </div>
+      <div className="work">
+        <div className="board" ref={board} onKeyDown={onKey}>
+          <input
+            ref={keyboard}
+            className="grid-input"
+            aria-label={t.keyboard}
+            tabIndex={-1}
+            autoComplete="off"
+            autoCorrect="off"
+            spellCheck={false}
+            autoCapitalize="characters"
+            defaultValue=" "
+            onFocus={(ev) => ev.currentTarget.setSelectionRange(1, 1)}
+            onInput={(ev) => {
+              const el = ev.currentTarget
+              const value = el.value.trim()
+              if (!el.value) write('', true)
+              else if (value) write(value)
+              else go(index, other)
+              el.value = ' '
+              el.setSelectionRange(1, 1)
+            }}
+          />
+          <div
+            role="grid"
+            aria-label={p.title || t.untitled}
+            style={{ width: p.width * size, fontSize: size }}
+          >
+            {Array.from({ length: p.height }, (_, row) => (
+              <div role="row" key={row}>
+                {p.cells.slice(row * p.width, (row + 1) * p.width).map((c, col) => {
+                  const j = row * p.width + col
+                  const active = j === index
+                  const number = c.label || grid.numbers.get(j)
+                  return (
+                    <button
+                      key={j}
+                      role="gridcell"
+                      data-index={j}
+                      tabIndex={active ? 0 : -1}
+                      disabled={c.block}
+                      aria-selected={active}
+                      aria-label={[
+                        t.position(row + 1, col + 1),
+                        active && entry && label(entry),
+                        c.block ? t.block : answers[j] || t.empty,
+                      ]
+                        .filter(Boolean)
+                        .join(', ')}
+                      className={[
+                        c.block && 'black',
+                        c.circle && 'circle',
+                        active && 'active',
+                        active && dir,
+                        entry?.at.includes(j) && 'run',
+                      ]
+                        .filter(Boolean)
+                        .join(' ')}
+                      style={
+                        c.shade ? { backgroundColor: c.shade, color: shadeInk(c.shade) } : undefined
+                      }
+                      onClick={(ev) =>
+                        go(
+                          j,
+                          active ? other : dir,
+                          ev.detail > 0 && matchMedia('(any-pointer: coarse)').matches,
+                        )
+                      }
+                    >
+                      {!c.block && (
+                        <>
+                          <small>{number}</small>
+                          {c.outline && <i className="outline" />}
+                          <span style={{ fontSize: Math.min(0.57, 1.18 / answers[j].length) + 'em' }}>
+                            {answers[j]}
+                          </span>
+                        </>
+                      )}
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+        <aside>
+          {entries.map((a) => (
+            <button
+              key={a.id}
+              ref={entry === a ? current : undefined}
+              aria-current={entry === a}
+              onClick={() => go(a.at[0], a.dir)}
+            >
+              {clue(a)}
+            </button>
+          ))}
+        </aside>
+      </div>
+      <footer>
+        <button
+          className="solve-keyboard"
+          disabled={index < 0}
+          onClick={() => keyboard.current?.focus()}
+        >
+          {t.keyboard}
+        </button>
+        <button
+          disabled={index < 0}
+          onClick={() => {
+            const value = window.prompt(t.rebus, answers[index])
+            if (value !== null) write(value.trim())
+            else go(index)
+          }}
+        >
+          {t.rebus}
+        </button>
+        <button className="solve-erase" disabled={index < 0} onClick={() => write('', true)}>
+          {t.backspace}
+        </button>
+        <span>
+          {filled} / {open}
+        </span>
+        {storageError && <small role="alert">{t.progressFailed}</small>}
+        <strong role="status">{message || (!checkable && t.partialSolve)}</strong>
+        <button className="primary" disabled={!checkable || filled !== open || busy} onClick={check}>
+          {busy ? t.accountWait : t.checkPuzzle}
+        </button>
+      </footer>
+      {p.copyright && <small className="solve-credit">{p.copyright}</small>}
+    </main>
+  )
+}
+
+function shadeInk(shade: string) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(shade.slice(i, i + 2), 16))
+  return r * 0.299 + g * 0.587 + b * 0.114 < 135 ? 'white' : '#232527'
+}

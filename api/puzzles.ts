@@ -1,8 +1,10 @@
 import { neon } from '@neondatabase/serverless'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { correct, hasSolution, playGrid } from '../src/solve.ts'
 import { decode } from '../src/native.ts'
 
 let keys: ReturnType<typeof createRemoteJWKSet> | undefined
+const max = 4 * 1024 * 1024
 const uuid = /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/i
 
 function reply(status: number, data: unknown = null) {
@@ -11,6 +13,32 @@ function reply(status: number, data: unknown = null) {
 
 export default {
   async fetch(request: Request) {
+    const query = new URL(request.url).searchParams
+    const method = request.method
+    const token = query.get('play')
+    if (token !== null) {
+      if (!uuid.test(token)) return reply(404)
+      if (method !== 'GET' && method !== 'POST') return reply(405)
+      if (!process.env.DATABASE_URL) return reply(503)
+      try {
+        const sql = neon(process.env.DATABASE_URL)
+        const [row] = await sql`SELECT snapshot, revision FROM crossweb.shares WHERE token = ${token}`
+        if (!row) return reply(404)
+        const puzzle = decode(JSON.stringify(row.snapshot))
+        if (method === 'GET') return reply(200, { puzzle: playGrid(puzzle), revision: row.revision })
+        if (Number(query.get('revision')) !== row.revision) return reply(409)
+        if (Number(request.headers.get('content-length')) > max) return reply(413)
+        const raw = await request.text()
+        if (Buffer.byteLength(raw) > max) return reply(413)
+        try {
+          return reply(200, { correct: correct(puzzle, JSON.parse(raw)) })
+        } catch {
+          return reply(400)
+        }
+      } catch {
+        return reply(503)
+      }
+    }
     const authorization = request.headers.get('authorization')
     if (!authorization?.startsWith('Bearer ')) return reply(401)
     const { DATABASE_URL, NEON_AUTH_BASE_URL, NEON_AUTH_JWKS_URL } = process.env
@@ -31,16 +59,45 @@ export default {
     } catch {
       return reply(401)
     }
-    const query = new URL(request.url).searchParams
     const id = query.get('id')
     const revision = Number(query.get('revision'))
-    const method = request.method
     if (id !== null && !uuid.test(id)) return reply(400)
     if (method === 'PUT' || method === 'DELETE') {
       if (!id || !Number.isSafeInteger(revision) || revision < 1) return reply(400)
     }
     try {
       const sql = neon(DATABASE_URL)
+      if (query.has('share')) {
+        if (!id || !Number.isSafeInteger(revision) || revision < 1) return reply(400)
+        if (method === 'DELETE') {
+          const [removed] = await sql`DELETE FROM crossweb.shares
+            WHERE owner_id = ${owner} AND puzzle_id = ${id} AND revision = ${revision}
+            AND token = ${query.get('share')} RETURNING token`
+          return removed ? reply(200) : reply(409)
+        }
+        if (method === 'GET') {
+          const [link] = await sql`SELECT token, revision FROM crossweb.shares
+            WHERE owner_id = ${owner} AND puzzle_id = ${id}`
+          return reply(200, link ?? null)
+        }
+        if (method !== 'POST') return reply(405)
+        const [source] = await sql`SELECT puzzle FROM crossweb.puzzles
+          WHERE owner_id = ${owner} AND id = ${id} AND revision = ${revision}`
+        if (!source) return reply(409)
+        if (!hasSolution(decode(JSON.stringify(source.puzzle)))) return reply(400)
+        const existing = query.get('share')
+        if (existing && !uuid.test(existing)) return reply(400)
+        const [link] = existing
+          ? await sql`UPDATE crossweb.shares s SET revision = p.revision, snapshot = p.puzzle
+              FROM crossweb.puzzles p WHERE p.owner_id = ${owner} AND p.id = ${id}
+              AND p.revision = ${revision} AND s.owner_id = p.owner_id AND s.puzzle_id = p.id
+              AND s.token = ${existing} AND s.revision <= p.revision RETURNING s.token, s.revision`
+          : await sql`INSERT INTO crossweb.shares (owner_id, puzzle_id, revision, snapshot)
+              SELECT owner_id, id, revision, puzzle FROM crossweb.puzzles
+              WHERE owner_id = ${owner} AND id = ${id} AND revision = ${revision}
+              ON CONFLICT DO NOTHING RETURNING token, revision`
+        return link ? reply(200, link) : reply(409)
+      }
       if (method === 'GET') {
         if (!id) {
           const offset = Number(query.get('offset'))
@@ -63,7 +120,6 @@ export default {
       }
       if (method !== 'POST' && method !== 'PUT') return reply(405)
       if (method === 'POST' && id) return reply(400)
-      const max = 4 * 1024 * 1024
       if (Number(request.headers.get('content-length')) > max) return reply(413)
       const raw = await request.text()
       if (Buffer.byteLength(raw) > max) return reply(413)
