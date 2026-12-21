@@ -130,3 +130,5 @@ Check groups Square, Word and Puzzle. Each control has a full accessible name. F
 ## Mobile solver · 2026-12-20
 
 Keyboard opens the solver keypad. Done restores the clue list. The 123 and ABC keys switch the top row. Backspace names the erase key. Reviewed touch layouts in Chrome and WebKit. Physical phone, VoiceOver and Issue 9 reviews remain open. Current catalog SHA-256 39CF20223B0E577AF2C252C2E83BC55C56FB949B150CAC55E5BE2D0A80D2E7BF.
+
+S9 shared progress update preserves player input. No software text changed.

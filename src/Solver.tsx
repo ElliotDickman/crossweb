@@ -55,21 +55,36 @@ export function SharedPuzzle({ token }: { token: string }) {
   return (
     <Solver
       puzzle={data.puzzle}
-      progressId={token + ':' + data.revision}
+      progressId={token}
+      sharedRevision={data.revision}
       checkUrl={url + '&revision=' + data.revision}
     />
   )
 }
 
-function loadAnswers(p: Project, storageKey: string): string[] {
+function loadAnswers(p: Project, storageKey: string, sharedRevision?: number): string[] {
   try {
-    const answers = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
+    let raw = localStorage.getItem(storageKey)
+    if (raw === null && sharedRevision !== undefined) {
+      // Older versions saved each revision separately. Published revisions can skip numbers.
+      const prefix = storageKey.split(':').slice(0, 2).join(':') + ':'
+      let latest = 0
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i)
+        if (!key?.startsWith(prefix)) continue
+        const revision = Number(key.slice(prefix.length))
+        if (Number.isSafeInteger(revision) && revision > latest && revision <= sharedRevision)
+          latest = revision
+      }
+      if (latest) raw = localStorage.getItem(prefix + latest)
+    }
+    const answers = JSON.parse(raw ?? 'null')
     if (
       Array.isArray(answers) &&
       answers.length === p.cells.length &&
-      answers.every((v, j) => typeof v === 'string' && (!p.cells[j].block || !v))
+      answers.every((v) => typeof v === 'string')
     )
-      return answers
+      return answers.map((v, j) => (p.cells[j].block ? '' : v))
   } catch {
     // Storage can be unavailable in private windows.
   }
@@ -79,16 +94,19 @@ function loadAnswers(p: Project, storageKey: string): string[] {
 export function Solver({
   puzzle: p,
   progressId,
+  sharedRevision,
   checkUrl,
   close,
 }: {
   puzzle: Project
   progressId: string
+  sharedRevision?: number
   checkUrl?: string
   close?: () => void
 }) {
-  const storageKey = 'solve:' + progressId
-  const [answers, setAnswers] = useState(() => loadAnswers(p, storageKey))
+  const storageKey = 'solve:' + progressId +
+    (sharedRevision === undefined ? '' : ':' + p.width + 'x' + p.height)
+  const [answers, setAnswers] = useState(() => loadAnswers(p, storageKey, sharedRevision))
   const [index, select] = useState(() => p.cells.findIndex((c) => !c.block))
   const [direction, turn] = useState<Direction>('across')
   const [size, resize] = useState(24)

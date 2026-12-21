@@ -46,3 +46,5 @@ See docs/release.md for the manual matrix and timing probe. See docs/formats.md 
 Original drafts in fixtures/grids.mjs and expected.json were written for this repository. No third-party data or fonts bundled. Coordinates are zero-based row-major. Extras describe setup, including the deliberately impossible list. External puzzle files, expected values and screenshots remain unavailable. Keep permission records and private comparisons in ignored private/. CCW and compiled lists are gaps. No parity claim.
 
 S11 follow-up · Confirmed physical key input without a keypad on a narrow touch desktop and keypad availability on a simulated iPhone in Chrome. Device identification uses browser-reported platform and touch capabilities.
+
+S9 regression | Shared progress | Post-8 | Solver | mocked 15x15 | restore legacy save, type, update link and reload | Passed Chromium, Firefox and WebKit. Live update open.
