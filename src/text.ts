@@ -6,7 +6,7 @@ export const t = {
   shareNoClues: 'Some entries have no clue.',
   createLink: 'Create link',
   updateLink: 'Update shared puzzle',
-  oldLink: 'The link opens an earlier version. An update starts a new solve for each player.',
+  oldLink: 'The link opens an earlier version. Players keep their answers when you update clues.',
   stopLink: 'Stop sharing',
   confirmStop: 'Disable this link for everyone?',
   playLink: 'Puzzle link',

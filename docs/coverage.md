@@ -48,3 +48,4 @@ Original drafts in fixtures/grids.mjs and expected.json were written for this re
 S11 follow-up · Confirmed physical key input without a keypad on a narrow touch desktop and keypad availability on a simulated iPhone in Chrome. Device identification uses browser-reported platform and touch capabilities.
 
 S9 regression | Shared progress | Post-8 | Solver | mocked 15x15 | restore legacy save, type, update link and reload | Passed Chromium, Firefox and WebKit. Live update open.
+S9 clue update | Same link, revised active clue and saved letters after reload | Passed Chromium, Firefox and WebKit with mocked revisions.

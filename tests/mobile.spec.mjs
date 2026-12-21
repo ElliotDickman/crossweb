@@ -282,6 +282,7 @@ test('narrow touch desktop uses physical keys in the solver', async ({ page: p }
 test('shared solves survive updates and recover older revision saves', async ({ page: p }) => {
   const token = '00000000-0000-0000-0000-000000000001'
   const puzzle = playGrid(create(15, 15))
+  puzzle.entries[0].clue = 'House pet'
   let revision = 5
   await p.route('**/api/puzzles?play=*', (route) => route.fulfill({ json: { puzzle, revision } }))
   await p.goto('/?solve=' + token)
@@ -297,8 +298,9 @@ test('shared solves survive updates and recover older revision saves', async ({ 
   await p.keyboard.type('AT')
   await expect(cell(p, 3)).toContainText('T')
   revision = 8
-  puzzle.title = 'Updated'
+  puzzle.entries[0].clue = 'Pet that purrs'
   await p.reload()
+  await expect(p.locator('.solve-clue')).toContainText('Pet that purrs')
   await expect(cell(p, 1)).toContainText('C')
   await expect(cell(p, 3)).toContainText('T')
 })
