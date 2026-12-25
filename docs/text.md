@@ -133,3 +133,7 @@ Keyboard opens the solver keypad. Done restores the clue list. The 123 and ABC k
 
 S9 shared progress update preserves player input. No software text changed.
 S9 oldLink now describes saved answers for clue changes. Reviewed for scope and plain wording. Formal STE review open.
+
+## Check menu · 2026-12-25
+
+Check opens a menu with Check square, Check word and Check puzzle. The visible labels replace Square, Word and Puzzle and match the accessible names. Reviewed in Chromium at desktop and phone widths. Physical phone, VoiceOver and Issue 9 reviews remain open. Current catalog SHA-256 D5184B1839FE5A086CABC11BBEF0FE74046D58FD3E06B38F6B6F6DC3DF901F94.

@@ -1,5 +1,6 @@
 import { cellPaint } from './cellPaint'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { flushSync } from 'react-dom'
 import { useAppearance } from './Appearance'
 import { Rich } from './Clues'
 import { Icon } from './Icon'
@@ -118,6 +119,8 @@ export function Solver({
   const board = useRef<HTMLDivElement>(null)
   const [keypad, setKeypad] = useState(mobileDevice && index >= 0)
   const [digits, setDigits] = useState(false)
+  const [checking, setChecking] = useState(false)
+  const checkMenu = useRef<HTMLDivElement>(null)
   const clueButton = useRef<HTMLButtonElement>(null)
   const current = useRef<HTMLButtonElement>(null)
   const checkId = useRef(0)
@@ -156,6 +159,15 @@ export function Solver({
     current.current?.scrollIntoView({ block: 'nearest' })
     if (clueButton.current) clueButton.current.scrollTop = 0
   }, [entry, keypad, size])
+
+  useEffect(() => {
+    if (!checking) return
+    function outside(ev: PointerEvent) {
+      if (!checkMenu.current?.contains(ev.target as Node)) setChecking(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [checking])
 
   function go(j: number, d = dir) {
     if (!p.cells[j] || p.cells[j].block) return
@@ -279,6 +291,35 @@ export function Solver({
       </>
     )
   }
+  function onCheckKey(ev: KeyboardEvent) {
+    if (ev.key === 'Escape' && checking) {
+      setChecking(false)
+      checkMenu.current?.querySelector('button')?.focus()
+    } else if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      const up = ev.key === 'ArrowUp'
+      // Render the menu before moving focus into it.
+      flushSync(() => setChecking(true))
+      const items = Array.from(
+        checkMenu.current?.querySelectorAll<HTMLButtonElement>('.menu button:enabled') ?? [],
+      )
+      const at = items.indexOf(ev.target as HTMLButtonElement)
+      items.at(at < 0 ? (up ? -1 : 0) : (at + (up ? -1 : 1)) % items.length)?.focus()
+    } else return
+    ev.preventDefault()
+  }
+  function checkItem(scope: 'square' | 'word' | 'puzzle', text: string, ready: boolean) {
+    return (
+      <button
+        disabled={busy || !ready}
+        onClick={() => {
+          setChecking(false)
+          void check(scope)
+        }}
+      >
+        {text}
+      </button>
+    )
+  }
   const activeClue = (
     <div className="solve-clue">
       <button aria-label={t.previous} onClick={() => step(-1)}>
@@ -312,6 +353,30 @@ export function Solver({
         >
           {t.startOver}
         </button>
+        <div
+          className="solve-check"
+          ref={checkMenu}
+          onKeyDown={onCheckKey}
+          onBlur={(ev) => {
+            if (ev.relatedTarget && !ev.currentTarget.contains(ev.relatedTarget)) setChecking(false)
+          }}
+        >
+          <button
+            disabled={!checkable}
+            aria-expanded={checking}
+            onClick={() => setChecking(!checking)}
+          >
+            {t.checkAnswers}
+            <Icon name="expand" />
+          </button>
+          {checking && (
+            <section className="menu">
+              {checkItem('square', t.checkSquare, !!answers[index])}
+              {checkItem('word', t.checkWord, !!entry?.at.some((j) => answers[j]))}
+              {checkItem('puzzle', t.checkPuzzle, !!filled)}
+            </section>
+          )}
+        </div>
       </div>
       {!keypad && activeClue}
       <div className="work">
@@ -352,8 +417,9 @@ export function Solver({
                         c.circle && 'circle',
                         !c.block && (c.ink || c.numberInk || c.shade) && 'custom-color',
                         active && 'active',
-                        active && dir,
-                        entry?.at.includes(j) && 'run',
+                        entry?.at.includes(j) && 'run ' + dir,
+                        entry?.at[0] === j && 'run-start',
+                        entry?.at.at(-1) === j && 'run-end',
                       ]
                         .filter(Boolean)
                         .join(' ')}
@@ -464,31 +530,6 @@ export function Solver({
         </span>
         {storageError && <small role="alert">{t.progressFailed}</small>}
         <strong role="status">{busy ? t.accountWait : message || (!checkable && t.partialSolve)}</strong>
-        <div className="solve-checks" role="group" aria-label={t.checkAnswers}>
-          <b>{t.checkAnswers}</b>
-          <button
-            aria-label={t.checkSquare}
-            disabled={!checkable || busy || !answers[index]}
-            onClick={() => check('square')}
-          >
-            {t.solveSquare}
-          </button>
-          <button
-            aria-label={t.checkWord}
-            disabled={!checkable || busy || !entry?.at.some((j) => answers[j])}
-            onClick={() => check('word')}
-          >
-            {t.solveWord}
-          </button>
-          <button
-            className="primary"
-            aria-label={t.checkPuzzle}
-            disabled={!checkable || busy || !filled}
-            onClick={() => check('puzzle')}
-          >
-            {t.solvePuzzle}
-          </button>
-        </div>
       </footer>
       {p.copyright && <small className="solve-credit">{p.copyright}</small>}
     </main>
