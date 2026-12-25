@@ -1,6 +1,7 @@
 const paths = {
   filter: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 6 6',
   clearFilter: 'M6 6l12 12M18 6 6 18',
+  expand: 'm6 9 6 6 6-6',
   undo: 'M8 4 3 9l5 5M4 9h10a6 6 0 0 1 0 12h-3',
   redo: 'm16 4 5 5-5 5m4-5H10a6 6 0 0 0 0 12h3',
   tool: 'M4 4h16v16H4z',

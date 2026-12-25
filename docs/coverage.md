@@ -49,3 +49,4 @@ S11 follow-up · Confirmed physical key input without a keypad on a narrow touch
 
 S9 regression | Shared progress | Post-8 | Solver | mocked 15x15 | restore legacy save, type, update link and reload | Passed Chromium, Firefox and WebKit. Live update open.
 S9 clue update | Same link, revised active clue and saved letters after reload | Passed Chromium, Firefox and WebKit with mocked revisions.
+S10 menu | Check menu and solver grid | Post-8 | Solver, solver.css | mocked 15x15 | phone and keyboard menu, three checks, dismiss, saved letters unchanged | Passed Chromium at 320 to 1280 px. Reviewed Classic, Ink, Paper, Midnight and Neon. Local upgrade from the prior production build kept saved letters. Firefox, WebKit, physical phones and VoiceOver open.

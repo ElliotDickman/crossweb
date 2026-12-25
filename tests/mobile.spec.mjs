@@ -304,3 +304,87 @@ test('shared solves survive updates and recover older revision saves', async ({ 
   await expect(cell(p, 1)).toContainText('C')
   await expect(cell(p, 3)).toContainText('T')
 })
+
+test('check menu stays clear of the keypad and preserves saved letters', async ({ browser }) => {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 664 },
+    hasTouch: true,
+    userAgent: devices['iPhone 13'].userAgent,
+  })
+  try {
+    const p = await context.newPage()
+    const token = '00000000-0000-0000-0000-000000000002'
+    const key = 'solve:' + token + ':15x15'
+    const saved = Array(225).fill('')
+    saved[0] = 'C'
+    saved[1] = 'A'
+    saved[17] = 'HEART'
+    // This is the storage format of the release before the check menu.
+    await p.addInitScript(({ key, saved }) => localStorage.setItem(key, JSON.stringify(saved)), { key, saved })
+    const guesses = []
+    await p.route('**/api/puzzles?play=*', (route) => {
+      if (route.request().method() === 'GET')
+        return route.fulfill({ json: { puzzle: playGrid(create(15, 15)), revision: 1 } })
+      guesses.push(route.request().postDataJSON())
+      return route.fulfill({ json: { correct: false, incorrect: [1] } })
+    })
+    await p.goto('/?solve=' + token)
+    await expect(cell(p, 17)).toContainText('HEART')
+    const button = (name) => p.getByRole('button', { name, exact: true })
+    await expect(p.locator('footer').getByRole('button', { name: /Check|Puzzle/ })).toHaveCount(0)
+    const menu = await button('Check').boundingBox()
+    const keys = await p.locator('.solve-keys').boundingBox()
+    expect(keys.y - menu.y - menu.height).toBeGreaterThan(200)
+    for (const [name, count] of [
+      ['Check square', 1],
+      ['Check word', 2],
+      ['Check puzzle', 3],
+    ]) {
+      await cell(p, 1).tap()
+      await button('Check').tap()
+      await inside(button(name), 0, 664)
+      await button(name).tap()
+      await expect(button(name)).toHaveCount(0)
+      await expect(cell(p, 1)).toHaveAttribute('aria-invalid', 'true')
+      await expect(cell(p, 1)).toBeFocused()
+      await expect.poll(() => guesses.at(-1)?.filter(Boolean).length).toBe(count)
+      if (name === 'Check square') await cell(p, 0).tap()
+    }
+    expect(guesses).toHaveLength(3)
+    expect(await p.evaluate((key) => JSON.parse(localStorage.getItem(key)), key)).toEqual(saved)
+    await button('Check').tap()
+    await cell(p, 220).tap()
+    await expect(button('Check puzzle')).toHaveCount(0)
+    expect(guesses).toHaveLength(3)
+  } finally {
+    await context.close()
+  }
+})
+
+test('check menu works from the keyboard', async ({ page: p }) => {
+  await p.route('**/api/puzzles?play=*', (route) =>
+    route.fulfill({
+      json:
+        route.request().method() === 'GET'
+          ? { puzzle: playGrid(create(15, 15)), revision: 1 }
+          : { correct: false, incorrect: [] },
+    }),
+  )
+  await p.goto('/?solve=00000000-0000-0000-0000-000000000003')
+  await cell(p, 1).click()
+  await p.keyboard.type('CAT')
+  const button = (name) => p.getByRole('button', { name, exact: true })
+  await button('Check').focus()
+  await p.keyboard.press('ArrowUp')
+  await expect(button('Check puzzle')).toBeFocused()
+  // The current square is blank, so its command is not available.
+  await p.keyboard.press('ArrowDown')
+  await expect(button('Check word')).toBeFocused()
+  await p.keyboard.press('Escape')
+  await expect(button('Check')).toBeFocused()
+  await expect(button('Check word')).toHaveCount(0)
+  await p.keyboard.press('ArrowDown')
+  await p.keyboard.press('Enter')
+  await expect(active(p)).toBeFocused()
+  await expect(p.getByRole('status')).toContainText('1 Across')
+})

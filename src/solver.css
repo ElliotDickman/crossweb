@@ -111,26 +111,34 @@
   margin-left: 0;
   font-variant-numeric: tabular-nums;
 }
+.solver .solve-count {
+  order: 1;
+  margin-left: auto;
+}
 .solver footer strong {
   white-space: normal;
   color: var(--accent);
 }
-.solver .solve-checks {
+.solve-check {
+  position: relative;
+}
+.solver .solve-heading > .solve-check {
+  flex: none;
+}
+.solve-check > button {
   display: flex;
   align-items: center;
-  margin-left: auto;
-  gap: 4px;
-}
-.solve-checks b {
-  margin-right: 4px;
+  gap: 3px;
   font-weight: 600;
 }
-.solve-checks button {
-  border: 1px solid var(--field);
-  padding: 6px 10px;
+.solve-check > button:enabled {
+  color: var(--accent);
 }
-.solve-checks .primary:enabled {
-  border-color: var(--accent);
+.solver .solve-check .menu {
+  position: absolute;
+  inset: calc(100% + 4px) 0 auto auto;
+  z-index: 5;
+  border-radius: 8px;
 }
 .solve-mistake {
   position: absolute;
@@ -151,6 +159,64 @@
   position: absolute;
 }
 @media screen {
+  .solver [role='grid'] {
+    --grid-line: color-mix(in srgb, var(--rule) 38%, var(--cell));
+    outline: 1.5px solid var(--rule);
+  }
+  .solver button[role='gridcell'] {
+    border-color: var(--grid-line);
+  }
+  .solver button[role='gridcell'].black {
+    border-color: var(--block);
+  }
+  .solver [role='gridcell'] small {
+    left: 7%;
+    top: 6%;
+  }
+  .solver button.active small {
+    left: 9%;
+    top: 8%;
+  }
+  .solver [role='gridcell'] span {
+    margin-top: 0.42em;
+  }
+  /* Draw one outline around the entry, not a box in each square. */
+  .solver [role='grid'] button.run {
+    --edge: color-mix(in srgb, var(--grid-accent) 65%, transparent);
+    --start: 0 0 transparent;
+    --end: 0 0 transparent;
+  }
+  .solver [role='grid'] button.run.across {
+    box-shadow:
+      inset 0 1.5px var(--edge),
+      inset 0 -1.5px var(--edge),
+      inset var(--start),
+      inset var(--end);
+  }
+  .solver [role='grid'] button.run.down {
+    box-shadow:
+      inset 1.5px 0 var(--edge),
+      inset -1.5px 0 var(--edge),
+      inset var(--start),
+      inset var(--end);
+  }
+  .solver [role='grid'] button.run-start.across {
+    --start: 1.5px 0 var(--edge);
+  }
+  .solver [role='grid'] button.run-end.across {
+    --end: -1.5px 0 var(--edge);
+  }
+  .solver [role='grid'] button.run-start.down {
+    --start: 0 1.5px var(--edge);
+  }
+  .solver [role='grid'] button.run-end.down {
+    --end: 0 -1.5px var(--edge);
+  }
+  .solver [role='grid'] button[role='gridcell'].active {
+    outline: 2px solid var(--grid-accent);
+    outline-offset: -2px;
+    box-shadow: none;
+  }
   main.solver > footer:not(.notice) {
     display: flex;
   }
@@ -273,9 +339,6 @@
   .solver footer button {
     padding-inline: 5px;
   }
-  .solver footer .solve-checks button {
-    min-height: 34px;
-  }
   @container (width < 520px) or ((width < 980px) and (orientation: portrait)) {
     .solver .work {
       grid-template-columns: minmax(0, 1fr);
@@ -293,23 +356,20 @@
       grid-template-columns: auto auto 1fr;
       font-size: 12px;
     }
-    .solver .solve-checks {
-      grid-area: 1 / 3;
-    }
     .solver footer [role='alert'] {
       grid-column: 1 / -1;
       white-space: normal;
     }
     main.solver > footer:not(.notice) > .solve-count {
       display: block;
-      grid-area: 2 / 1;
-      padding-inline: 2px;
+      grid-area: 1 / 3;
+      justify-self: end;
+      padding-inline: 5px;
       line-height: 18px;
     }
     .solver footer strong {
-      grid-area: 2 / 2 / 3 / -1;
-      text-align: right;
-      padding-right: 3px;
+      grid-area: 2 / 1 / 3 / -1;
+      padding-inline: 5px;
       line-height: 18px;
       min-height: 18px;
       position: static;
@@ -346,12 +406,6 @@
     }
   }
   @container (width < 355px) {
-    .solver .solve-checks b {
-      display: none;
-    }
-    .solver .solve-checks {
-      gap: 2px;
-    }
     .solver footer button {
       padding-inline: 3px;
     }
